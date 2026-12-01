@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/application/port/transport/TransporteMensajes.kt
- * Capa / módulo ....: Aplicación · Transporte y Mensajería IoT
- * Función ..........: Contratos del patrón Observer para desacoplar el broker MQTT del flujo de aplicación
+ * Capa / módulo ....: Aplicación · Módulo de Ingesta (Puerto de Transporte / Observer)
+ * Función ..........: Define interfaces TransporteMensajes y ObservadorMensaje para desacoplar la red MQTT del dominio
  * Requerimientos ...: RF-01, RF-02
- * Calidad (RNF) ....: RNF-03 (Desacoplamiento y disponibilidad)
- * Casos de uso .....: CU-01 Registrar pesaje de balanza
- * Reglas de negocio : RN-02
- * Patrones .........: Observer (GoF - Comportamiento)
- * Depende de .......: ByteArray, String
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.1
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Calidad (RNF) ....: RNF-01 (Disponibilidad), RNF-08 (Escalabilidad)
+ * Casos de uso .....: UC-01 Recibir lectura de la balanza, UC-02 Obtener datos de la estación Ecowitt
+ * Reglas de negocio : RN-04 (Confirmación / idempotencia en reintentos)
+ * Patrones .........: Observer (GoF), Facade (contrato), Ports & Adapters
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 4.2) / FD04 - Diagrama 1
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta.application.port.transport

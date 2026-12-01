@@ -1,15 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/domain/model/IngestaModelos.kt
- * Capa / módulo ....: Dominio · Módulo de Ingesta IoT
- * Función ..........: Entidad Dispositivo y tipos de nodos de telemetría de campo
- * Requerimientos ...: RF-01, RF-02
- * Calidad (RNF) ....: RNF-08 (Seguridad / Identidad de dispositivos)
- * Casos de uso .....: CU-01 Registrar pesaje de balanza, CU-02 Registrar lectura meteorológica
- * Reglas de negocio : RN-02 (Identificación de nodos)
- * Patrones .........: Domain Entity
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART)
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Dominio · Módulo de Ingesta (Entidades de Telemetría)
+ * Función ..........: Entidades de dominio Dispositivo, TipoDispositivo, LecturaBalanza y LecturaEstacion
+ * Requerimientos ...: RF-01, RF-02, RF-03
+ * Calidad (RNF) ....: RNF-02 (Integridad), RNF-03 (Fidelidad)
+ * Casos de uso .....: UC-01, UC-02, UC-03
+ * Reglas de negocio : RN-03 (Lecturas inválidas), RN-04 (Duplicados)
+ * Patrones .........: Domain Entity, Value Object
+ * Documento ........: Informe SRS SIMACMART (Sección 5.3.1 y 5.3.4)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta.domain.model

@@ -1,9 +1,23 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: SIMACMART-Frontend/js/api/client.js
+ * Capa / módulo ....: Frontend SPA · Cliente HTTP / SSE
+ * Función ..........: Cliente fetch unificado sin mocks con inyección de Bearer JWT, manejo de errores 401 y generador de URL SSE
+ * Requerimientos ...: RF-06 al RF-17
+ * Calidad (RNF) ....: RNF-03 (Fidelidad - cero datos ficticios), RNF-04 (Seguridad - rechazo 401), RNF-06 (HTTPS)
+ * Casos de uso .....: UC-06 al UC-17
+ * Reglas de negocio : RN-01 (Control de acceso)
+ * Patrones .........: Facade HTTP, Adapter Cliente
+ * Documento ........: Informe SRS SIMACMART (Sección 4.2 RNF-03/RNF-04/RNF-06)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 import { CONFIG } from '../config.js';
 import { AuthStore } from '../store/authStore.js';
 
 /**
- * Cliente HTTP unificado con soporte para fallback a Mock Data
- * para asegurar que la UI sea 100% interactiva incluso si el backend está iniciando.
+ * Cliente HTTP real (sin fallbacks a datos mockeados).
+ * Reporta con honestidad el estado de conexión con el backend (Render / Localhost).
  */
 export class ApiClient {
   static isBackendOnline = false;
@@ -19,10 +33,10 @@ export class ApiClient {
       ...(options.headers || {})
     };
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs || 10000);
 
+    try {
       const response = await fetch(url, {
         ...options,
         headers,
@@ -33,67 +47,66 @@ export class ApiClient {
       this.isBackendOnline = true;
       this.updateConnectionStatus(true);
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const text = await response.text();
+      let payload = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        payload = { raw: text };
       }
 
-      return await response.json();
+      if (response.status === 401) {
+        if (token && !endpoint.includes('/auth/login')) {
+          AuthStore.clearSession();
+        }
+        const msg = payload?.error || 'Sesión no válida o expirada (401)';
+        const err = new Error(msg);
+        err.status = 401;
+        err.payload = payload;
+        throw err;
+      }
+
+      if (!response.ok) {
+        const msg = payload?.error || payload?.mensaje || `HTTP ${response.status}: ${response.statusText}`;
+        const err = new Error(msg);
+        err.status = response.status;
+        err.payload = payload;
+        throw err;
+      }
+
+      return payload;
     } catch (err) {
-      console.warn(`[SIMACMART API] Fallback a datos locales para ${endpoint}:`, err.message);
-      this.isBackendOnline = false;
-      this.updateConnectionStatus(false);
-      return this.getMockFallback(endpoint);
+      clearTimeout(timeoutId);
+      if (!err.status) {
+        this.isBackendOnline = false;
+        this.updateConnectionStatus(false);
+      }
+      throw err;
     }
   }
 
-  static updateConnectionStatus(online) {
+  static getEventsStreamUrl(nodeId = 1) {
+    const token = AuthStore.getToken();
+    const params = new URLSearchParams({ idUnidad: String(nodeId) });
+    if (token) params.set('token', token);
+    return `${CONFIG.API_BASE_URL}/dashboard/eventos-stream?${params.toString()}`;
+  }
+
+  static updateConnectionStatus(online, motorBd = null) {
     const dot = document.getElementById('backendStatusDot');
     const text = document.getElementById('backendStatusText');
+    const urlEl = document.getElementById('backendUrlDisplay');
+    if (urlEl) {
+      urlEl.textContent = CONFIG.API_BASE_URL.replace(/\/api\/v1$/, '');
+    }
     if (dot && text) {
       if (online) {
         dot.className = 'status-dot online';
-        text.textContent = 'Backend Conectado (Live)';
+        text.textContent = motorBd ? `Conectado (${motorBd})` : 'Backend Conectado';
       } else {
         dot.className = 'status-dot offline';
-        text.textContent = 'Modo Local / Demo';
+        text.textContent = 'Sin conexión al backend';
       }
     }
-  }
-
-  static getMockFallback(endpoint) {
-    // Generación dinámica coherente de datos de prueba
-    if (endpoint.includes('/dashboard/resumen')) {
-      const hora = new Date().getHours();
-      // Madrugada (02:00 a 08:00) = alta niebla
-      const esMadrugada = hora >= 2 && hora <= 8;
-      const baseLitros = esMadrugada ? 42.8 : 28.5;
-      const basePeso = esMadrugada ? 18.4 : 9.2;
-      const baseHumedad = esMadrugada ? 95.2 : 82.0;
-
-      return {
-        idUnidad: 1,
-        nombreUnidad: 'Nodo Pachía Central #01',
-        localidad: 'Pachía, Tacna',
-        litrosHoy: Number((baseLitros + Math.random() * 1.5).toFixed(1)),
-        pesoActualBalanzaKg: Number((basePeso + (Math.random() * 0.4 - 0.2)).toFixed(2)),
-        temperaturaC: Number((13.5 + Math.random() * 1.2).toFixed(1)),
-        humedadPct: Number((baseHumedad + Math.random() * 2.0).toFixed(1)),
-        vientoMs: Number((3.2 + Math.random() * 0.8).toFixed(1)),
-        radiacionWm2: Number((esMadrugada ? 0 : 280 + Math.random() * 40).toFixed(0)),
-        puntoRocioC: 12.1,
-        vaciadosRegistrados: 4,
-        ultimoVaciado: '2026-10-24 04:30:00'
-      };
-    }
-
-    if (endpoint.includes('/auth/login')) {
-      return {
-        exito: true,
-        token: 'mock_jwt_token_simacmart_pachia_operator',
-        usuario: { id: 1, usuario: 'admin', rol: 'ADMINISTRADOR' }
-      };
-    }
-
-    return { status: 'mock_success' };
   }
 }

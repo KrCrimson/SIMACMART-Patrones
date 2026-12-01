@@ -1,103 +1,147 @@
 /**
- * Componentes de renderizado para tablas de vaciados e historial
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: SIMACMART-Frontend/js/components/eventTable.js
+ * Capa / módulo ....: Frontend SPA · Componentes Tabulares y Grilla de Nodos
+ * Función ..........: Renderiza tabla real de eventos de vaciado, historial consolidado y tarjetas de nodos con estado de silencio de dispositivos
+ * Requerimientos ...: RF-05, RF-06, RF-08, RF-15, RF-16
+ * Calidad (RNF) ....: RNF-03 (Fidelidad)
+ * Casos de uso .....: UC-05, UC-06 (Estado desactualizado), UC-08 Historial con filtros, UC-15/UC-16 Gestión de nodos
+ * Reglas de negocio : RN-02 (Vaciado de la tina)
+ * Patrones .........: View Component
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-05/UC-06/UC-08/UC-15)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
  */
-export function renderVaciadosTable() {
+/**
+ * Componentes de renderizado con datos reales para vaciados, historial y gestión de nodos.
+ */
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatFecha(iso) {
+  if (!iso) return '--';
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('es-PE', { hour12: false });
+  } catch {
+    return iso;
+  }
+}
+
+export function renderVaciadosTable(eventos = [], nombreUnidad = '') {
   const tbody = document.getElementById('vaciadosTableBody');
+  const countEl = document.getElementById('totalVaciadosCount');
+  const totalEl = document.getElementById('totalAguaVaciada');
+
+  const lista = Array.isArray(eventos) ? eventos : [];
+  const totalLitros = lista.reduce((acc, e) => acc + Number(e.volumenLitros || 0), 0);
+
+  if (countEl) countEl.textContent = String(lista.length);
+  if (totalEl) totalEl.textContent = `${totalLitros.toFixed(1)} L`;
+
   if (!tbody) return;
+  if (lista.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align:center; padding: 24px; color: var(--text-muted);">
+          Sin eventos de vaciado registrados aún para esta unidad.
+        </td>
+      </tr>`;
+    return;
+  }
 
-  const eventos = [
-    { id: 'EV-104', fecha: '2026-10-24 07:15:22', nodo: 'Nodo Pachía #01', antes: 48.5, despues: 0.2, litros: 48.3, tipo: 'Vaciado Manual' },
-    { id: 'EV-103', fecha: '2026-10-23 06:40:11', nodo: 'Nodo Pachía #01', antes: 47.8, despues: 0.1, litros: 47.7, tipo: 'Vaciado Manual' },
-    { id: 'EV-102', fecha: '2026-10-22 08:02:45', nodo: 'Nodo Pachía #01', antes: 49.1, despues: 0.3, litros: 48.8, tipo: 'Vaciado Automático' },
-    { id: 'EV-101', fecha: '2026-10-21 07:10:00', nodo: 'Nodo Pachía #01', antes: 46.2, despues: 0.2, litros: 46.0, tipo: 'Vaciado Manual' },
-    { id: 'EV-100', fecha: '2026-10-20 06:55:18', nodo: 'Nodo Pachía #01', antes: 45.0, despues: 0.1, litros: 44.9, tipo: 'Vaciado Manual' }
-  ];
-
-  tbody.innerHTML = eventos.map(e => `
+  tbody.innerHTML = lista.map(e => `
     <tr>
-      <td><strong>${e.id}</strong></td>
-      <td>${e.fecha}</td>
-      <td>${e.nodo}</td>
-      <td>${e.antes.toFixed(2)} kg</td>
-      <td>${e.despues.toFixed(2)} kg</td>
-      <td><span class="badge-tag badge-ok">+${e.litros.toFixed(1)} L</span></td>
-      <td><span class="badge-tag badge-vaciado">${e.tipo}</span></td>
+      <td><strong>EV-${escapeHtml(e.idEvento)}</strong></td>
+      <td>${escapeHtml(formatFecha(e.fechaHora))}</td>
+      <td>${escapeHtml(nombreUnidad || `Unidad #${e.idUnidad}`)}</td>
+      <td>${Number(e.pesoAntesKg ?? 0).toFixed(2)} kg</td>
+      <td>${Number(e.pesoDespuesKg ?? 0).toFixed(2)} kg</td>
+      <td><span class="badge-tag badge-ok">+${Number(e.volumenLitros ?? 0).toFixed(2)} L</span></td>
+      <td><span class="badge-tag badge-vaciado">${escapeHtml(e.tipo || 'vaciado')}</span></td>
     </tr>
   `).join('');
 }
 
-export function renderHistorialTable() {
+export function renderHistorialTable(registros = []) {
   const tbody = document.getElementById('historialTableBody');
   if (!tbody) return;
 
-  const lecturas = [
-    { fecha: '2026-10-24 22:00', nodo: 'Nodo Pachía #01', peso: 18.4, litros: 42.8, hr: 94.2, temp: 13.8, viento: 3.5, estado: 'Válida' },
-    { fecha: '2026-10-24 20:00', nodo: 'Nodo Pachía #01', peso: 16.2, litros: 40.6, hr: 91.5, temp: 14.5, viento: 3.1, estado: 'Válida' },
-    { fecha: '2026-10-24 18:00', nodo: 'Nodo Pachía #01', peso: 14.8, litros: 39.2, hr: 86.0, temp: 15.2, viento: 2.8, estado: 'Válida' },
-    { fecha: '2026-10-24 16:00', nodo: 'Nodo Pachía #01', peso: 13.9, litros: 38.3, hr: 78.4, temp: 16.0, viento: 3.4, estado: 'Válida' },
-    { fecha: '2026-10-24 14:00', nodo: 'Nodo Pachía #01', peso: 13.5, litros: 37.9, hr: 68.1, temp: 17.5, viento: 4.1, estado: 'Válida' },
-    { fecha: '2026-10-24 12:00', nodo: 'Nodo Pachía #01', peso: 13.2, litros: 37.6, hr: 65.0, temp: 18.2, viento: 3.9, estado: 'Válida' }
-  ];
+  const lista = Array.isArray(registros) ? registros : [];
+  if (lista.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding: 24px; color: var(--text-muted);">
+          Sin lecturas registradas en el período seleccionado.
+        </td>
+      </tr>`;
+    return;
+  }
 
-  tbody.innerHTML = lecturas.map(l => `
+  const fmt = (v, suffix = '', dec = 1) =>
+    v === null || v === undefined ? '--' : `${Number(v).toFixed(dec)}${suffix}`;
+
+  tbody.innerHTML = lista.map(l => `
     <tr>
-      <td>${l.fecha}</td>
-      <td>${l.nodo}</td>
-      <td>${l.peso.toFixed(1)}</td>
-      <td><strong>${l.litros.toFixed(1)}</strong></td>
-      <td>${l.hr.toFixed(1)}%</td>
-      <td>${l.temp.toFixed(1)}°C</td>
-      <td>${l.viento.toFixed(1)}</td>
-      <td><span class="badge-tag badge-ok">${l.estado}</span></td>
+      <td>${escapeHtml(l.fechaHora)}</td>
+      <td>${escapeHtml(l.nombreUnidad)}</td>
+      <td>${fmt(l.pesoKg, '', 2)}</td>
+      <td><strong>${fmt(l.litrosCaptados, '', 2)}</strong></td>
+      <td>${fmt(l.humedadPct, '%', 1)}</td>
+      <td>${fmt(l.temperaturaC, '°C', 1)}</td>
+      <td>${fmt(l.vientoMs, '', 1)}</td>
+      <td><span class="badge-tag ${l.valida ? 'badge-ok' : 'badge-vaciado'}">${l.valida ? 'Válida' : 'Anómala'}</span></td>
     </tr>
   `).join('');
 }
 
-export function renderNodesGrid() {
+export function renderNodesGrid(unidades = []) {
   const container = document.getElementById('nodesContainer');
   if (!container) return;
 
-  const nodos = [
-    {
-      id: 1,
-      nombre: 'Nodo Pachía Central #01',
-      localidad: 'Pachía (Tacna) - Sector Calientes',
-      coords: '-17.8942° S, -70.1523° W',
-      tina: '50.0 kg',
-      dispositivos: [
-        { tipo: 'BALANZA', codigo: 'BAL-ESP32-01', estado: 'Online (WiFi 4G)' },
-        { tipo: 'ESTACION', codigo: 'ECOWITT-GW1100', estado: 'Online (HTTP Upload)' }
-      ]
-    },
-    {
-      id: 2,
-      nombre: 'Nodo Pachía Experimental #02',
-      localidad: 'Pachía (Tacna) - Cerro Blanco',
-      coords: '-17.8810° S, -70.1415° W',
-      tina: '50.0 kg',
-      dispositivos: [
-        { tipo: 'BALANZA', codigo: 'BAL-ESP32-02', estado: 'Standby / Batería 92%' },
-        { tipo: 'ESTACION', codigo: 'ECOWITT-WS69', estado: 'Online (HTTP Upload)' }
-      ]
-    }
-  ];
+  const lista = Array.isArray(unidades) ? unidades : [];
+  if (lista.length === 0) {
+    container.innerHTML = `
+      <div class="node-card">
+        <p style="color: var(--text-muted);">No hay nodos registrados o el backend no responde.</p>
+      </div>`;
+    return;
+  }
 
-  container.innerHTML = nodos.map(n => `
+  container.innerHTML = lista.map(n => `
     <div class="node-card">
       <div class="node-card-header">
-        <h4>${n.nombre}</h4>
-        <span class="badge-tag badge-ok">Activo</span>
+        <h4>${escapeHtml(n.nombre)}</h4>
+        <span class="badge-tag ${n.activo ? 'badge-ok' : 'badge-vaciado'}">${n.activo ? 'Activo' : 'Inactivo'}</span>
       </div>
-      <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 8px;">📍 ${n.localidad}</p>
-      <p style="font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 12px;">Coordenadas: ${n.coords}</p>
+      <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 8px;">📍 ${escapeHtml(n.localidad)}</p>
+      <p style="font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 12px;">
+        Coords: ${Number(n.latitud).toFixed(4)}, ${Number(n.longitud).toFixed(4)} · Tina: ${Number(n.capacidadTinaKg).toFixed(1)} kg
+      </p>
       <div style="border-top: var(--glass-border); padding-top: 10px;">
-        <small style="display:block; margin-bottom: 6px; font-weight:700;">Dispositivos Asociados:</small>
-        ${n.dispositivos.map(d => `
-          <div style="display:flex; justify-content:space-between; font-size:0.78rem; padding:4px 0;">
-            <span><strong>${d.tipo}:</strong> ${d.codigo}</span>
-            <span style="color: var(--accent-emerald);">${d.estado}</span>
-          </div>
-        `).join('')}
+        <small style="display:block; margin-bottom: 6px; font-weight:700;">Dispositivos Asociados (${(n.dispositivos || []).length}):</small>
+        ${(n.dispositivos || []).length === 0
+          ? `<div style="font-size:0.78rem; color: var(--text-muted);">Sin dispositivos registrados</div>`
+          : n.dispositivos.map(d => {
+              const estadoTxt = !d.ultimoReporte
+                ? 'Sin reportes aún'
+                : d.silenciado
+                  ? `Silenciado (últ: ${d.ultimoReporte})`
+                  : `Online (${d.ultimoReporte})`;
+              const color = !d.ultimoReporte || d.silenciado ? 'var(--accent-amber)' : 'var(--accent-emerald)';
+              return `
+                <div style="display:flex; justify-content:space-between; gap:8px; font-size:0.78rem; padding:4px 0;">
+                  <span><strong>${escapeHtml(d.tipo)}:</strong> ${escapeHtml(d.codigo)}</span>
+                  <span style="color: ${color}; text-align:right;">${escapeHtml(estadoTxt)}</span>
+                </div>`;
+            }).join('')
+        }
       </div>
     </div>
   `).join('');

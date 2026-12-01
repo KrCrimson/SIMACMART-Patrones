@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/infrastructure/external/FuentesExternas.kt
- * Capa / módulo ....: Fuentes Externas · Módulo de Ingesta IoT
- * Función ..........: Simulación y cliente de subsistemas de campo (Balanza HX711 y Estación Ecowitt)
+ * Capa / módulo ....: Infraestructura / Subsistemas Externos · Módulo de Ingesta
+ * Función ..........: Representación cliente de campo de Balanza (Store-and-Forward con cola de cuarentena) y Estación Ecowitt para pruebas
  * Requerimientos ...: RF-01, RF-02
- * Calidad (RNF) ....: RNF-03 (Store-and-forward en nodo físico de campo)
- * Casos de uso .....: CU-01 Registrar pesaje de balanza, CU-02 Registrar lectura meteorológica
- * Reglas de negocio : RN-02 (Reenvío ante falta de acuse y cola de cuarentena ante rechazo permanente)
- * Patrones .........: External Subsystem
- * Depende de .......: TransporteMensajes, EcowittController
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.1
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Calidad (RNF) ....: RNF-01 (Buffer local y reintentos ante servidor dormido)
+ * Casos de uso .....: UC-01 Recibir lectura de la balanza, UC-02 Obtener datos de la estación Ecowitt
+ * Reglas de negocio : RN-04 (Reenvío idempotente)
+ * Patrones .........: External Subsystem, Store-and-Forward
+ * Documento ........: Informe SRS SIMACMART (Sección 2.3, 4.2 RNF-01 y 5.2.3 UC-01/UC-02)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta.infrastructure.external

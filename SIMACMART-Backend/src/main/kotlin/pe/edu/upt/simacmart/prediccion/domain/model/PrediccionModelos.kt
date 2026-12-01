@@ -1,15 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/prediccion/domain/model/PrediccionModelos.kt
- * Capa / módulo ....: Dominio · Módulo de Predicción Hídrica
- * Función ..........: Entidades y objetos de valor para estimación y proyección de captación hídrica
- * Requerimientos ...: RF-08, RF-09, RF-10
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad), RNF-04 (Interoperabilidad ML)
- * Casos de uso .....: CU-10 Consultar estimación de captación, CU-11 Generar proyección hídrica
- * Reglas de negocio : RN-08 (Inmutabilidad de predicción generada), RN-09 (Versionado estricto de modelo ONNX)
- * Depende de .......: Java Time API, Java Math BigDecimal
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.3
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Dominio · Módulo de Predicción (Entidades y Value Objects)
+ * Función ..........: Modela PrediccionMensual, EntradaPrediccion, Estimacion, ModeloVersionado, ModeloMLInfo y DTOs de proyección
+ * Requerimientos ...: RF-10, RF-11, RF-12
+ * Calidad (RNF) ....: RNF-02 (Integridad)
+ * Casos de uso .....: UC-10, UC-11, UC-12
+ * Reglas de negocio : RN-05 (Predicción), RN-06 (Versionado de modelo)
+ * Patrones .........: Domain Entity, Value Object
+ * Documento ........: Informe SRS SIMACMART (Sección 5.3.1 y 5.3.4) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.prediccion.domain.model

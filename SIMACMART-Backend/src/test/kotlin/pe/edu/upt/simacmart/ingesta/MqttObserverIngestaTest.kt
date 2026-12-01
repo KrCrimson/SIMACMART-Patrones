@@ -1,12 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/test/kotlin/pe/edu/upt/simacmart/ingesta/MqttObserverIngestaTest.kt
- * Capa / módulo ....: Tests · Módulo de Ingesta IoT
- * Función ..........: Prueba unitaria para el flujo completo: MqttFacade, BalanzaAdapter, ReceptorBalanza y ServicioIngesta con Chain of Responsibility y Unit of Work
- * Requerimientos ...: RF-01, RF-02, RF-03
- * Calidad (RNF) ....: RNF-01, RNF-03
- * Patrones .........: Facade, Observer, Adapter, Chain of Responsibility, Unit of Work, Repository
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Pruebas Unitarias · Módulo de Ingesta (Diagramas 1 y 2)
+ * Función ..........: Verifica recepción MQTT, Chain of Responsibility (válida/inválida), idempotencia de duplicados en UnitOfWork y acuse MQTT
+ * Requerimientos ...: RF-01, RF-03, RF-04
+ * Calidad (RNF) ....: RNF-01 (Disponibilidad), RNF-02 (Integridad)
+ * Casos de uso .....: UC-01 Recibir lectura de balanza, UC-03 Guardar datos, UC-04 Marcar anómala
+ * Reglas de negocio : RN-03 (Lecturas inválidas), RN-04 (Duplicados)
+ * Patrones .........: Unit Testing (JUnit 5) · Facade, Observer, Adapter, Chain of Responsibility, Unit of Work
+ * Documento ........: Informe SRS SIMACMART (Sección 4.3 RN-03/RN-04) / FD04 - Diagramas 1 y 2
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta
@@ -14,8 +17,11 @@ package pe.edu.upt.simacmart.ingesta
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import pe.edu.upt.simacmart.captacion.application.port.outbound.CaptacionRepository
 import pe.edu.upt.simacmart.ingesta.application.port.outbound.DispositivoRepository
 import pe.edu.upt.simacmart.ingesta.application.port.outbound.LecturaRepository
+import pe.edu.upt.simacmart.ingesta.application.port.outbound.OperacionTransaccional
+import pe.edu.upt.simacmart.ingesta.application.port.outbound.Repositorios
 import pe.edu.upt.simacmart.ingesta.application.port.outbound.UnitOfWork
 import pe.edu.upt.simacmart.ingesta.application.port.outbound.VerificarDispositivo
 import pe.edu.upt.simacmart.ingesta.application.service.ServicioIngesta
@@ -62,12 +68,11 @@ class MqttObserverIngestaTest {
             }
         }
 
-        // 3. Mock de Unit of Work y Repositorios
+        // 3. Mock de Unit of Work y Repositorios (alineado a Diagrama 2)
         val uowMock = object : UnitOfWork {
-            override fun ejecutar(operacion: (LecturaRepository, DispositivoRepository) -> ResultadoIngesta): ResultadoIngesta {
+            override fun <T> ejecutar(operacion: OperacionTransaccional<T>): T {
                 val lecturaRepoMock = object : LecturaRepository {
-                    override fun insertarSiNueva(lectura: Lectura): Boolean {
-                        // Simula idempotencia: si ya existe misma claveOrigen, retorna false
+                    override fun guardarSiNoExiste(lectura: Lectura): Boolean {
                         if (lecturasGuardadas.any { it.claveOrigen == lectura.claveOrigen }) {
                             return false
                         }
@@ -80,7 +85,8 @@ class MqttObserverIngestaTest {
                         reportesActualizados.add(dispositivoId to fecha)
                     }
                 }
-                return operacion(lecturaRepoMock, dispositivoRepoMock)
+                val captacionRepoMock = object : CaptacionRepository {}
+                return operacion.ejecutar(Repositorios(lecturaRepoMock, dispositivoRepoMock, captacionRepoMock))
             }
         }
 

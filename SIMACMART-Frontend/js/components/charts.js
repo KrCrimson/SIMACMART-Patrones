@@ -1,12 +1,25 @@
 /**
- * Inicialización y gestión de gráficos interactivos con Chart.js
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: SIMACMART-Frontend/js/components/charts.js
+ * Capa / módulo ....: Frontend SPA · Visualización Chart.js
+ * Función ..........: Renderiza gráficos en vivo de peso/humedad, captación horaria, comparativa entre nodos y proyección de 7 días desde el backend
+ * Requerimientos ...: RF-06, RF-07, RF-08, RF-11
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-06 Ver dashboard, UC-07 Gráficos comparativos entre nodos, UC-08 Historial, UC-11 Estimación
+ * Reglas de negocio : RN-05 (Visualización de predicción)
+ * Patrones .........: View Component (Chart.js)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-06/UC-07/UC-08/UC-11)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
+/**
+ * Gestión de gráficos interactivos con Chart.js alimentados 100% desde el backend (cero arrays mock).
  */
 let captacionChartInstance = null;
 let hourlyBarChartInstance = null;
 let comparativaChartInstance = null;
 let predictionChartInstance = null;
 
-// Configuración global de estilos oscuros para Chart.js
 if (window.Chart) {
   Chart.defaults.color = 'hsl(215, 20%, 75%)';
   Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
@@ -27,42 +40,27 @@ function initMainCaptacionChart() {
   const ctx = document.getElementById('captacionChart')?.getContext('2d');
   if (!ctx) return;
 
-  const horas = ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'];
-  const litros = [2.1, 8.4, 19.5, 34.2, 38.6, 39.8, 40.1, 40.5, 41.2, 42.0, 42.8, 43.5];
-  const peso = [2.1, 8.4, 19.5, 34.2, 12.0, 13.2, 13.5, 13.9, 14.6, 15.4, 18.4, 19.1]; // Se nota vaciado a las 08:00
-  const humedad = [88, 94, 98, 97, 85, 72, 68, 65, 78, 86, 92, 95];
-
   captacionChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
-      labels: horas,
+      labels: [],
       datasets: [
         {
-          label: 'Litros Captados Acumulados',
-          data: litros,
-          borderColor: '#0fe3ff',
-          backgroundColor: 'rgba(15, 227, 255, 0.12)',
+          label: 'Peso Tina (kg)',
+          data: [],
+          borderColor: '#f7b928',
+          backgroundColor: 'rgba(247, 185, 40, 0.10)',
           fill: true,
-          tension: 0.35,
+          tension: 0.25,
           yAxisID: 'yLitros',
           borderWidth: 2.5,
           pointRadius: 3
         },
         {
-          label: 'Peso Tina (kg)',
-          data: peso,
-          borderColor: '#f7b928',
-          borderDash: [5, 5],
-          tension: 0.2,
-          yAxisID: 'yLitros',
-          borderWidth: 2,
-          pointRadius: 2
-        },
-        {
           label: 'Humedad Relativa (%)',
-          data: humedad,
-          borderColor: '#1f8fff',
-          tension: 0.35,
+          data: [],
+          borderColor: '#0fe3ff',
+          tension: 0.3,
           yAxisID: 'yHumedad',
           borderWidth: 2,
           pointRadius: 2
@@ -78,13 +76,14 @@ function initMainCaptacionChart() {
         yLitros: {
           type: 'linear',
           position: 'left',
-          title: { display: true, text: 'Litros / kg' },
+          min: 0,
+          title: { display: true, text: 'Peso (kg)' },
           grid: { color: 'rgba(255, 255, 255, 0.05)' }
         },
         yHumedad: {
           type: 'linear',
           position: 'right',
-          min: 40,
+          min: 0,
           max: 100,
           title: { display: true, text: 'Humedad (%)' },
           grid: { drawOnChartArea: false }
@@ -92,6 +91,22 @@ function initMainCaptacionChart() {
       }
     }
   });
+}
+
+export function updateMainCaptacionChart(seriePeso = [], serieHumedad = []) {
+  if (!captacionChartInstance) return;
+  const labelsSet = new Set([
+    ...seriePeso.map(p => p.fechaHora),
+    ...serieHumedad.map(p => p.fechaHora)
+  ]);
+  const labels = Array.from(labelsSet).sort();
+  const mapPeso = new Map(seriePeso.map(p => [p.fechaHora, p.valor]));
+  const mapHum = new Map(serieHumedad.map(p => [p.fechaHora, p.valor]));
+
+  captacionChartInstance.data.labels = labels;
+  captacionChartInstance.data.datasets[0].data = labels.map(l => mapPeso.has(l) ? mapPeso.get(l) : null);
+  captacionChartInstance.data.datasets[1].data = labels.map(l => mapHum.has(l) ? mapHum.get(l) : null);
+  captacionChartInstance.update();
 }
 
 function initHourlyBarChart() {
@@ -104,7 +119,7 @@ function initHourlyBarChart() {
       labels: ['00-02', '02-04', '04-06', '06-08', '08-10', '10-12', '12-14', '14-16', '16-18', '18-20', '20-22', '22-24'],
       datasets: [{
         label: 'Litros por tramo',
-        data: [2.1, 6.3, 11.1, 14.7, 4.4, 1.2, 0.3, 0.4, 0.7, 0.8, 0.8, 1.2],
+        data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         backgroundColor: 'rgba(30, 203, 135, 0.65)',
         borderColor: '#1ecb87',
         borderWidth: 1,
@@ -118,12 +133,20 @@ function initHourlyBarChart() {
       scales: {
         x: { grid: { display: false } },
         y: {
+          beginAtZero: true,
           title: { display: true, text: 'Litros (L)' },
           grid: { color: 'rgba(255, 255, 255, 0.05)' }
         }
       }
     }
   });
+}
+
+export function updateHourlyBarChart(tramos = []) {
+  if (!hourlyBarChartInstance || !Array.isArray(tramos) || tramos.length === 0) return;
+  hourlyBarChartInstance.data.labels = tramos.map(t => t.etiqueta);
+  hourlyBarChartInstance.data.datasets[0].data = tramos.map(t => t.litros);
+  hourlyBarChartInstance.update();
 }
 
 function initComparativaChart() {
@@ -133,21 +156,8 @@ function initComparativaChart() {
   comparativaChartInstance = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: ['Lun 19', 'Mar 20', 'Mié 21', 'Jue 22', 'Vie 23', 'Sáb 24', 'Dom 25'],
-      datasets: [
-        {
-          label: 'Nodo Pachía #01 (Malla Raschel 35%)',
-          data: [38.5, 41.2, 35.8, 48.2, 44.1, 42.8, 45.0],
-          backgroundColor: 'rgba(15, 227, 255, 0.7)',
-          borderRadius: 6
-        },
-        {
-          label: 'Nodo Pachía #02 (Malla Raschel 50%)',
-          data: [31.0, 34.5, 29.2, 41.0, 37.8, 36.2, 39.1],
-          backgroundColor: 'rgba(160, 102, 255, 0.7)',
-          borderRadius: 6
-        }
-      ]
+      labels: [],
+      datasets: []
     },
     options: {
       responsive: true,
@@ -155,12 +165,32 @@ function initComparativaChart() {
       scales: {
         x: { grid: { color: 'rgba(255, 255, 255, 0.05)' } },
         y: {
+          beginAtZero: true,
           title: { display: true, text: 'Litros Totales por Día' },
           grid: { color: 'rgba(255, 255, 255, 0.05)' }
         }
       }
     }
   });
+}
+
+const PALETA_NODOS = [
+  'rgba(15, 227, 255, 0.72)',
+  'rgba(160, 102, 255, 0.72)',
+  'rgba(30, 203, 135, 0.72)',
+  'rgba(247, 185, 40, 0.72)'
+];
+
+export function updateComparativaChart(comparativa) {
+  if (!comparativaChartInstance || !comparativa) return;
+  comparativaChartInstance.data.labels = comparativa.etiquetas || [];
+  comparativaChartInstance.data.datasets = (comparativa.series || []).map((s, idx) => ({
+    label: s.nombreUnidad,
+    data: s.valores || [],
+    backgroundColor: PALETA_NODOS[idx % PALETA_NODOS.length],
+    borderRadius: 6
+  }));
+  comparativaChartInstance.update();
 }
 
 function initPredictionChart() {
@@ -170,11 +200,11 @@ function initPredictionChart() {
   predictionChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
-      labels: ['Hoy (Real)', 'Mañana +1d', '+2d', '+3d', '+4d', '+5d', '+6d'],
+      labels: [],
       datasets: [
         {
           label: 'Captación Estimada (Litros)',
-          data: [42.8, 45.2, 44.0, 39.5, 48.1, 51.3, 47.0],
+          data: [],
           borderColor: '#a066ff',
           backgroundColor: 'rgba(160, 102, 255, 0.15)',
           fill: true,
@@ -190,10 +220,19 @@ function initPredictionChart() {
       scales: {
         x: { grid: { color: 'rgba(255, 255, 255, 0.05)' } },
         y: {
+          beginAtZero: true,
           title: { display: true, text: 'Litros Proyectados' },
           grid: { color: 'rgba(255, 255, 255, 0.05)' }
         }
       }
     }
   });
+}
+
+export function updatePredictionChart(estimacion) {
+  if (!predictionChartInstance || !estimacion) return;
+  const puntos = estimacion.proyeccion || [];
+  predictionChartInstance.data.labels = puntos.map(p => `${p.dia} (${p.fecha})`);
+  predictionChartInstance.data.datasets[0].data = puntos.map(p => p.litrosEstimados);
+  predictionChartInstance.update();
 }

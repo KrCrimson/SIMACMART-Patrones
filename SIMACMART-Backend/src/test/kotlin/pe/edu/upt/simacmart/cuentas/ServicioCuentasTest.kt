@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/test/kotlin/pe/edu/upt/simacmart/cuentas/ServicioCuentasTest.kt
+ * Capa / módulo ....: Pruebas Unitarias · Módulo de Cuentas
+ * Función ..........: Verifica autenticación con BCrypt para credenciales válidas, contraseña incorrecta y usuario inexistente
+ * Requerimientos ...: RF-13, RF-14
+ * Calidad (RNF) ....: RNF-04 (Seguridad - acceso), RNF-05 (Seguridad - contraseñas cifradas)
+ * Casos de uso .....: UC-13 Iniciar sesión como Administrador, UC-14 Iniciar sesión como Usuario
+ * Reglas de negocio : RN-01 (Acceso)
+ * Patrones .........: Unit Testing (JUnit 5 + Fake Repository)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.2 RNF-04/RNF-05 y 5.2.3 UC-13/UC-14)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.cuentas
 
 import org.junit.jupiter.api.Assertions.*

@@ -8,10 +8,10 @@ VALUES
 
 INSERT OR IGNORE INTO dispositivos (id_dispositivo, id_unidad, codigo, tipo, clave_hash, activo)
 VALUES
-  (1, 1, 'BAL-ESP32-01', 'BALANZA', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', 1),
-  (2, 1, 'ECOWITT-GW1100', 'ESTACION', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', 1),
-  (3, 2, 'BAL-ESP32-02', 'BALANZA', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', 1),
-  (4, 2, 'ECOWITT-WS69', 'ESTACION', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', 1);
+  (1, 1, 'BAL-ESP32-01', 'BALANZA', '$2a$10$eoW8HyZcixYgCXkrhJYDEO0gSN6N4qFm3MYMjiMJqZ9vwHQepHVyC', 1),
+  (2, 1, 'ECOWITT-GW1100', 'ESTACION', '$2a$10$mYL5fxcgHBbIMcoYLshpQ.qGPZ8lMWSXI8FIMYamJ235crvK4tA9G', 1),
+  (3, 2, 'BAL-ESP32-02', 'BALANZA', '$2a$10$KzoTfrslLW3E70RmESiXr.7x8ConV488ixLooBEPgylaW3AKq1gda', 1),
+  (4, 2, 'ECOWITT-WS69', 'ESTACION', '$2a$10$.usPtVFT3s/6QCuVfmfQWud0T8yAFgDlpnvjyEAt9S1ufTDE33eRa', 1);
 
 INSERT OR IGNORE INTO cuentas (id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo)
 VALUES

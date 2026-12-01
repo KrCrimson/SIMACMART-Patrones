@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/captacion/domain/model/CaptacionModelos.kt
+ * Capa / módulo ....: Dominio · Módulo de Captación (Entidades y Value Objects)
+ * Función ..........: Entidades de dominio CaptacionPeriodo, EventoVaciado y enumeración TipoPeriodo (HORA, DIA, MES)
+ * Requerimientos ...: RF-05
+ * Calidad (RNF) ....: RNF-02 (Integridad)
+ * Casos de uso .....: UC-05 Calcular el agua captada del día
+ * Reglas de negocio : RN-02 (Vaciado de la tina)
+ * Patrones .........: Domain Entity, Value Object
+ * Documento ........: Informe SRS SIMACMART (Sección 5.3.1 y 5.3.4) / FD04 - Diagrama 2
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.captacion.domain.model
 
 import java.math.BigDecimal

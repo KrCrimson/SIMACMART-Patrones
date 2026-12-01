@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/infrastructure/adapter/inbound/MqttObserverDTOs.kt
+ * Capa / módulo ....: Infraestructura / Recepción · Módulo de Ingesta (DTOs MQTT)
+ * Función ..........: Estructuras DTO auxiliares para intercambio de mensajes y acuses del subsistema MQTT
+ * Requerimientos ...: RF-01
+ * Calidad (RNF) ....: RNF-01 (Disponibilidad)
+ * Casos de uso .....: UC-01 Recibir lectura de la balanza
+ * Reglas de negocio : RN-04 (Duplicados)
+ * Patrones .........: DTO, Observer (soporte)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1) / FD04 - Diagrama 1
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.ingesta.infrastructure.adapter.inbound
 
 import java.math.BigDecimal

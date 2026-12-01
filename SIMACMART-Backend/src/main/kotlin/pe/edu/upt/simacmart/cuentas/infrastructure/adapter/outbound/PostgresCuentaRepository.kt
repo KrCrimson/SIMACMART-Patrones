@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/cuentas/infrastructure/adapter/outbound/PostgresCuentaRepository.kt
+ * Capa / módulo ....: Infraestructura / Persistencia · Módulo de Cuentas (Adaptador JDBC)
+ * Función ..........: Implementación JDBC directa sobre la tabla cuentas compatible con PostgreSQL (Neon) y SQLite
+ * Requerimientos ...: RF-13, RF-14, RF-17
+ * Calidad (RNF) ....: RNF-05 (Seguridad - almacenamiento), RNF-09 (Portabilidad)
+ * Casos de uso .....: UC-13, UC-14, UC-17
+ * Reglas de negocio : RN-07 (Cuentas de administrador)
+ * Patrones .........: Adapter (GoF), Repository
+ * Documento ........: Informe SRS SIMACMART (Sección 5.3.4)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.cuentas.infrastructure.adapter.outbound
 
 import pe.edu.upt.simacmart.cuentas.application.port.outbound.CuentaRepositoryPort
@@ -10,11 +24,17 @@ import java.time.Instant
 class PostgresCuentaRepository : CuentaRepositoryPort {
 
     override fun buscarPorUsuario(usuario: String): Cuenta? {
-        val sql = "SELECT id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo, creado_en FROM cuentas WHERE usuario = ?"
+        val sql = """
+            SELECT id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo, creado_en
+            FROM cuentas
+            WHERE LOWER(usuario) = LOWER(?) OR LOWER(correo) = LOWER(?)
+            LIMIT 1
+        """.trimIndent()
         try {
             DatabaseConfig.obtenerConexion().use { conn ->
                 conn.prepareStatement(sql).use { pstmt ->
                     pstmt.setString(1, usuario)
+                    pstmt.setString(2, usuario)
                     val rs = pstmt.executeQuery()
                     if (rs.next()) {
                         return Cuenta(
@@ -25,7 +45,7 @@ class PostgresCuentaRepository : CuentaRepositoryPort {
                             passwordHash = rs.getString("password_hash"),
                             rol = Rol.valueOf(rs.getString("rol").uppercase()),
                             activo = rs.getBoolean("activo"),
-                            creadoEn = Instant.now()
+                            creadoEn = DatabaseConfig.getInstant(rs, "creado_en") ?: Instant.now()
                         )
                     }
                 }
@@ -46,7 +66,7 @@ class PostgresCuentaRepository : CuentaRepositoryPort {
                     pstmt.setString(3, cuenta.correo)
                     pstmt.setString(4, cuenta.passwordHash)
                     pstmt.setString(5, cuenta.rol.name)
-                    pstmt.setBoolean(6, cuenta.activo)
+                    DatabaseConfig.setBoolean(pstmt, 6, cuenta.activo, conn)
                     pstmt.executeUpdate()
                     val rs = pstmt.generatedKeys
                     if (rs.next()) return rs.getInt(1)

@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/infrastructure/adapter/inbound/DashboardHttpController.kt
+ * Capa / módulo ....: Infraestructura / Web · Módulo de Monitoreo (Controlador HTTP Compatible)
+ * Función ..........: Controlador HTTP auxiliar para consultas de resumen de dashboard y listado de vaciados
+ * Requerimientos ...: RF-05, RF-06
+ * Calidad (RNF) ....: RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-05 Calcular agua captada, UC-06 Ver el dashboard del día actual
+ * Reglas de negocio : RN-02 (Vaciado de la tina)
+ * Patrones .........: Adapter (GoF), Controller
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-05/UC-06)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.monitoreo.infrastructure.adapter.inbound
 
 import pe.edu.upt.simacmart.captacion.application.service.ServicioCaptacion

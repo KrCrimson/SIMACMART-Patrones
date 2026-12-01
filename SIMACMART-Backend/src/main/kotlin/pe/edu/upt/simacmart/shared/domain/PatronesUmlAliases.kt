@@ -1,13 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/shared/domain/PatronesUmlAliases.kt
- * Capa / módulo ....: Shared · Dominio Transversal
- * Función ..........: Mapa maestro de equivalencias literales 1:1 entre Diagramas UML del SAD y Clases Kotlin
- * Requerimientos ...: RF-01 al RF-10
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad arquitectónica)
- * Patrones .........: GoF & GRASP (Alineación con diagramas UML)
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART)
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Shared / Dominio Transversal
+ * Función ..........: Mapa de equivalencias 1:1 entre los nombres de clases/interfaces de los 4 diagramas UML y el código Kotlin
+ * Requerimientos ...: RF-01 al RF-17
+ * Calidad (RNF) ....: RNF-08 (Mantenibilidad y escalabilidad arquitectónica)
+ * Casos de uso .....: UC-01 al UC-17
+ * Reglas de negocio : RN-01 al RN-07
+ * Patrones .........: GoF (Adapter, Facade, Observer, Chain of Responsibility, Template Method, Unit of Work, Repository, Strategy)
+ * Documento ........: Informe SRS SIMACMART / FD04 - Diagramas 1, 2, 3 y 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.shared.domain
@@ -20,6 +22,8 @@ typealias ObservadorReceptorBalanza = pe.edu.upt.simacmart.ingesta.infrastructur
 typealias AdaptadorBalanza = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.inbound.BalanzaAdapter
 typealias AdaptadorEcowitt = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.inbound.EcowittAdapter
 typealias ControladorEcowitt = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.inbound.EcowittController
+typealias AdaptadorHttpEcowitt = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.inbound.EcowittHttpAdapter
+typealias VariableIngesta = pe.edu.upt.simacmart.ingesta.domain.service.VariableDominio
 typealias PuertoIngestarLectura = pe.edu.upt.simacmart.ingesta.application.port.inbound.IngestarLectura
 typealias GestorServicioIngesta = pe.edu.upt.simacmart.ingesta.application.service.ServicioIngesta
 typealias CadenaValidacion = pe.edu.upt.simacmart.ingesta.domain.service.ValidacionHandler
@@ -27,11 +31,14 @@ typealias PuertoVerificarDispositivo = pe.edu.upt.simacmart.ingesta.application.
 
 // --- DIAGRAMA 2: PERSISTENCIA CON REPOSITORY Y UNIT OF WORK ---
 typealias PuertoUnitOfWork = pe.edu.upt.simacmart.ingesta.application.port.outbound.UnitOfWork
+typealias ContextoRepositorios = pe.edu.upt.simacmart.ingesta.application.port.outbound.Repositorios
 typealias PuertoLecturaRepository = pe.edu.upt.simacmart.ingesta.application.port.outbound.LecturaRepository
 typealias PuertoDispositivoRepository = pe.edu.upt.simacmart.ingesta.application.port.outbound.DispositivoRepository
+typealias PuertoCaptacionRepository = pe.edu.upt.simacmart.captacion.application.port.outbound.CaptacionRepository
 typealias AdaptadorJdbcUnitOfWork = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.outbound.JdbcUnitOfWork
 typealias AdaptadorJdbcLecturaRepo = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.outbound.JdbcLecturaRepository
 typealias AdaptadorJdbcDispositivoRepo = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.outbound.JdbcDispositivoRepository
+typealias AdaptadorJdbcCaptacionRepo = pe.edu.upt.simacmart.captacion.infrastructure.adapter.outbound.JdbcCaptacionRepository
 typealias AdaptadorVerificarDispositivo = pe.edu.upt.simacmart.ingesta.infrastructure.adapter.outbound.VerificarDispositivoAdapter
 
 // --- DIAGRAMA 3: PREDICCIÓN CON STRATEGY Y ADAPTER (HERNÁNDEZ Y ARCE) ---

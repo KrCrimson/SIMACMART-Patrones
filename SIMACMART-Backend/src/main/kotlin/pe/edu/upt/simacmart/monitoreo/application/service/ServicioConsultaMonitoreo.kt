@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/application/service/ServicioConsultaMonitoreo.kt
- * Capa / módulo ....: Aplicación · Servicios de Consulta y Supervisión
- * Función ..........: Orquesta consultas del dashboard y supervisa transiciones de salud de dispositivos
- * Requerimientos ...: RF-06, RF-07, RF-09
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad), RNF-05 (Rendimiento)
- * Casos de uso .....: CU-06 Consultar KPIs del dashboard, CU-07 Visualizar series históricas, CU-09 Monitorear salud de nodos
- * Reglas de negocio : RN-03 (Arqueo hídrico), RN-04 (Silencio de dispositivo tras 10 min)
- * Patrones .........: Service, Observer (Subject), Ports & Adapters (Hexagonal)
- * Depende de .......: ConsultarMonitoreo, ConsultaMonitoreoQuery, ConsultaActividadDispositivos, SupervisorDispositivos
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.4
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Aplicación · Módulo de Monitoreo (Servicio de Consulta y Subject Observer)
+ * Función ..........: ServicioConsultaMonitoreo (KPIs, historial y comparativa real) y SupervisorDispositivos (detección de nodos desactualizados)
+ * Requerimientos ...: RF-06, RF-07, RF-08, RF-12
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-06 Ver el dashboard del día actual (incl. nodo desactualizado), UC-07, UC-08, UC-12
+ * Reglas de negocio : RN-05 (Comparación estimación vs real)
+ * Patrones .........: Application Service, Observer - Subject (GoF), Ports & Adapters
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-06..UC-08) / FD04 - Diagrama 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.monitoreo.application.service
@@ -21,15 +20,16 @@ import pe.edu.upt.simacmart.monitoreo.application.port.outbound.ConsultaActivida
 import pe.edu.upt.simacmart.monitoreo.application.port.outbound.ConsultaMonitoreoQuery
 import pe.edu.upt.simacmart.monitoreo.application.port.outbound.ObservadorMonitoreo
 import pe.edu.upt.simacmart.monitoreo.domain.model.*
+import pe.edu.upt.simacmart.monitoreo.infrastructure.adapter.outbound.JdbcConsultaMonitoreoQuery
+import pe.edu.upt.simacmart.shared.infrastructure.db.DatabaseConfig
 import java.time.Clock
-import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Servicio de Aplicación para el Dashboard de Monitoreo según Diagrama 4.
+ * Servicio de Aplicación para el Dashboard de Monitoreo según Diagrama 4 (datos 100% reales de BD).
  */
 class ServicioConsultaMonitoreo(
     private val consulta: ConsultaMonitoreoQuery,
@@ -45,16 +45,47 @@ class ServicioConsultaMonitoreo(
         val estadoCalc = consulta.estadoCalculo(unidadId)
         val dispositivos = actividad.consultarPorUnidad(unidadId)
 
+        val pesoKg = mediciones["pesoKg"]
+        val tempC = mediciones["temperaturaC"]
+        val humPct = mediciones["humedadPct"]
+        val vientoMs = mediciones["vientoMs"]
+        val radWm2 = mediciones["radiacionWm2"]
+        val lluviaMm = mediciones["lluviaMm"]
+        val bateriaV = mediciones["bateriaV"]
+
+        val puntoRocio = if (tempC != null && humPct != null) {
+            Math.round((tempC - ((100.0 - humPct) / 5.0)) * 10.0) / 10.0
+        } else {
+            null
+        }
+
+        val (vaciadosCount, ultimoVaciado) = if (consulta is JdbcConsultaMonitoreoQuery) {
+            consulta.resumenVaciados(unidadId)
+        } else {
+            0 to null
+        }
+
         return ResumenDiaDTO(
             idUnidad = unidadId,
-            nombreUnidad = unidadInfo?.get("nombre") ?: "Nodo Pachía Central #01",
-            localidad = unidadInfo?.get("localidad") ?: "Pachía (Tacna) - Sector Calientes",
+            nombreUnidad = unidadInfo?.get("nombre") ?: "Unidad #$unidadId",
+            localidad = unidadInfo?.get("localidad") ?: "",
+            capacidadTinaKg = unidadInfo?.get("capacidadTinaKg")?.toDoubleOrNull() ?: 50.0,
             captacionLitrosHoy = captacionHoy,
-            pesoActualKg = mediciones["pesoKg"] ?: 1.0,
-            temperaturaC = mediciones["temperaturaC"] ?: 14.1,
-            humedadPct = mediciones["humedadPct"] ?: 94.2,
-            vientoMs = mediciones["vientoMs"] ?: 3.6,
-            radiacionWm2 = mediciones["radiacionWm2"] ?: 15.0,
+            litrosHoy = captacionHoy,
+            pesoActualKg = pesoKg,
+            pesoActualBalanzaKg = pesoKg,
+            bateriaV = bateriaV,
+            temperaturaC = tempC,
+            humedadPct = humPct,
+            vientoMs = vientoMs,
+            radiacionWm2 = radWm2,
+            lluviaMm = lluviaMm,
+            puntoRocioC = puntoRocio,
+            vaciadosRegistrados = vaciadosCount,
+            ultimoVaciado = ultimoVaciado,
+            tieneDatosBalanza = pesoKg != null,
+            tieneDatosEstacion = tempC != null || humPct != null || vientoMs != null || radWm2 != null,
+            motorBd = DatabaseConfig.motorActual().name,
             estadoCalculo = estadoCalc,
             dispositivos = dispositivos
         )
@@ -71,9 +102,9 @@ class ServicioConsultaMonitoreo(
 
     override fun comparar(unidadId: String, mes: YearMonth): CompararDTO {
         val eval = consulta.ultimaEvaluacion(unidadId)
-        val reales = eval?.litrosTotales ?: 42.8
-        val metaML = eval?.litrosEsperados ?: 50.0
-        val desv = if (metaML > 0) ((reales - metaML) / metaML) * 100.0 else 0.0
+        val reales = eval?.litrosTotales ?: 0.0
+        val metaML = eval?.litrosEsperados ?: 0.0
+        val desv = if (metaML > 0.0) ((reales - metaML) / metaML) * 100.0 else 0.0
 
         return CompararDTO(
             unidadId = unidadId,
@@ -98,7 +129,6 @@ class SupervisorDispositivos(
 ) : SupervisarDispositivos {
 
     private val observadores = CopyOnWriteArrayList<ObservadorMonitoreo>()
-    // Guarda el último estado conocido para emitir únicamente ante transiciones
     private val estadosPrevios = ConcurrentHashMap<String, TipoAlerta>()
 
     fun suscribir(observador: ObservadorMonitoreo) {
@@ -125,7 +155,6 @@ class SupervisorDispositivos(
             val estadoActual = if (silenciado) TipoAlerta.SIN_REPORTE else TipoAlerta.RESTABLECIDO
             val estadoAnterior = estadosPrevios[disp.dispositivoId]
 
-            // Solo notificar transiciones de estado
             if (estadoAnterior != null && estadoAnterior != estadoActual) {
                 val alerta = AlertaDispositivo(
                     unidadId = disp.unidadId,

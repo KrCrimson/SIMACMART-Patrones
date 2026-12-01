@@ -1,15 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/application/port/outbound/PuertosConsulta.kt
- * Capa / módulo ....: Aplicación · Puertos de Consulta y Supervisión (Salida)
- * Función ..........: Contratos para consultas optimizadas de dashboard y supervisión de actividad de dispositivos
- * Requerimientos ...: RF-06, RF-07, RF-09
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad), RNF-05 (Rendimiento <= 3s)
- * Casos de uso .....: CU-06 Consultar KPIs del dashboard, CU-07 Visualizar series históricas, CU-09 Monitorear salud de nodos
+ * Capa / módulo ....: Aplicación · Módulo de Monitoreo (Puertos de Salida y Observer - Diagrama 4)
+ * Función ..........: Define ConsultaMonitoreoQuery, ConsultaActividadDispositivos y ObservadorMonitoreo
+ * Requerimientos ...: RF-06, RF-07, RF-08
+ * Calidad (RNF) ....: RNF-07 (Rendimiento <= 3s), RNF-08 (Escalabilidad)
+ * Casos de uso .....: UC-06 Ver dashboard, UC-07 Gráficos comparativos, UC-08 Historial con filtros
+ * Reglas de negocio : RN-03 (Exclusión de lecturas inválidas en consultas)
  * Patrones .........: Ports & Adapters (Hexagonal - Puertos de Salida), Observer (GoF)
- * Depende de .......: ActividadDispositivo, AlertaDispositivo, Variable, EstadoCalculoDTO, PuntoSerieDto, EvaluacionDto
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.4
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 4.2) / FD04 - Diagrama 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.monitoreo.application.port.outbound

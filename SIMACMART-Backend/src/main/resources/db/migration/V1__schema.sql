@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS dispositivos (
     tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('BALANZA', 'ESTACION')),
     clave_hash VARCHAR(255) NOT NULL,
     activo BOOLEAN DEFAULT TRUE,
+    ultimo_reporte TIMESTAMPTZ,
     creado_en TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -31,7 +32,9 @@ CREATE TABLE IF NOT EXISTS lecturas_balanza (
     secuencia BIGINT NOT NULL,
     fecha_hora TIMESTAMPTZ NOT NULL,
     peso_kg NUMERIC(6,3) NOT NULL,
+    bateria_v NUMERIC(5,2),
     valida BOOLEAN DEFAULT TRUE,
+    calculada BOOLEAN DEFAULT FALSE,
     recibido_en TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     sincronizado BOOLEAN DEFAULT TRUE,
     CONSTRAINT uq_balanza_seq UNIQUE (id_dispositivo, secuencia)
@@ -101,6 +104,8 @@ CREATE TABLE IF NOT EXISTS predicciones (
     litros_estimados NUMERIC(8,2) NOT NULL,
     confianza_pct NUMERIC(5,2),
     estrategia VARCHAR(50) NOT NULL,
+    modelo_version VARCHAR(50),
+    mes_objetivo VARCHAR(10),
     generado_en TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 

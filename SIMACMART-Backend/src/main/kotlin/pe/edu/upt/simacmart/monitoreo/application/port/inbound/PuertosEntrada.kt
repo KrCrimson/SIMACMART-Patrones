@@ -1,15 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/application/port/inbound/PuertosEntrada.kt
- * Capa / módulo ....: Aplicación · Puertos de Entrada de Consulta y Supervisión
- * Función ..........: Contratos de entrada para renderizado del Dashboard y ejecución periódica de supervisión
- * Requerimientos ...: RF-06, RF-07
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad)
- * Casos de uso .....: CU-06 Consultar KPIs del dashboard, CU-07 Visualizar series históricas, CU-09 Monitorear salud de nodos
+ * Capa / módulo ....: Aplicación · Módulo de Monitoreo (Puertos de Entrada - Diagrama 4)
+ * Función ..........: Define ConsultarMonitoreo (resumenDia, historial, comparar, estadoDispositivos) y SupervisarDispositivos
+ * Requerimientos ...: RF-06, RF-07, RF-08, RF-12
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-06 Ver dashboard, UC-07 Gráficos comparativos, UC-08 Consultar historial, UC-12 Comparar estimación vs real
+ * Reglas de negocio : RN-01 (Acceso), RN-05 (Comparación con predicción)
  * Patrones .........: Ports & Adapters (Hexagonal - Puertos de Entrada)
- * Depende de .......: ResumenDiaDTO, HistorialDTO, CompararDTO, ActividadDispositivo, Variable
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.4
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-06..UC-08) / FD04 - Diagrama 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.monitoreo.application.port.inbound

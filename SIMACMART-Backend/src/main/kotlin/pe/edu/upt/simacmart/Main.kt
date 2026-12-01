@@ -2,14 +2,14 @@
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/Main.kt
  * Capa / módulo ....: Composition Root · Monolito Modular
- * Función ..........: Ensambla y cablea todos los módulos, adaptadores e interfaces de los 4 diagramas
- * Requerimientos ...: RF-01 al RF-10
- * Calidad (RNF) ....: RNF-01 al RNF-08
- * Casos de uso .....: CU-01 al CU-12
- * Reglas de negocio : RN-01 al RN-09
- * Patrones .........: Composition Root, Dependency Injection, Observer, Strategy, Adapter, Unit of Work, Chain of Responsibility
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART)
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Función ..........: Ensambla e inyecta todos los módulos hexagonales, adaptadores reales (Neon PostgreSQL, EMQX MQTT, HTTP, SSE, Open-Meteo)
+ * Requerimientos ...: RF-01 al RF-17
+ * Calidad (RNF) ....: RNF-01 al RNF-10
+ * Casos de uso .....: UC-01 al UC-17
+ * Reglas de negocio : RN-01 al RN-07
+ * Patrones .........: Composition Root, Dependency Injection, Hexagonal (Ports & Adapters), GoF (Adapter, Facade, Observer, Chain of Responsibility, Template Method, Unit of Work, Strategy)
+ * Documento ........: Informe SRS SIMACMART (Sección 4 y 5) / FD04 - SAD SIMACMART
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart
@@ -43,47 +43,36 @@ import pe.edu.upt.simacmart.shared.infrastructure.http.ServidorHttpMonolito
 
 fun main() {
     println("=================================================================")
-    println(">>> INICIANDO SISTEMA MONOLITO MODULAR SIMACMART (UPT)")
+    println(">>> INICIANDO SISTEMA MONOLITO MODULAR SIMACMART (UPT) · MODO REAL")
     println(">>> Arquitectura Hexagonal + Patrones GoF (Strategy, Adapter, CoR, UoW, Observer)")
     println("=================================================================")
 
-    // FASE 1: Inicialización de la Base de Datos Local / Remota
+    // FASE 1: Inicialización y migración de la Base de Datos (Neon PostgreSQL / SQLite)
     DatabaseInitializer.inicializar()
     val dataSource = ResilienteDataSource
 
-    // Servidor HTTP Compartido
-    val puertoServidor = System.getenv("PORT")?.toIntOrNull() ?: 8080
-    val servidor = ServidorHttpMonolito(port = puertoServidor)
-
     // =========================================================================
-    // MÓDULO 1: Cuentas y Seguridad (AutenticarSesion)
+    // MÓDULO 1: Cuentas y Seguridad (BCrypt + JWT HMAC-SHA256)
     // =========================================================================
     val cuentaRepo = PostgresCuentaRepository()
     val servicioCuentas = ServicioCuentas(cuentaRepo)
     val authController = AuthController(servicioCuentas)
-    authController.registrarRutas(servidor)
 
     // =========================================================================
-    // MÓDULO 2: Captación Hídrica y Detección de Vaciados (RN-03)
+    // MÓDULO 2 & 3: Persistencia Unit of Work, Captación (Diagrama 2) e Ingesta IoT (Diagrama 1)
     // =========================================================================
-    val captacionRepo = JdbcCaptacionRepository()
-    val servicioCaptacion = ServicioCaptacion(captacionRepo)
+    val uow = JdbcUnitOfWork(dataSource)
+    val captacionRepo = JdbcCaptacionRepository(dataSource)
+    val servicioCaptacion = ServicioCaptacion(captacionRepo, uow)
 
-    // =========================================================================
-    // MÓDULO 3: Ingesta de Datos y Persistencia con Unit of Work (Diagramas 1 y 2)
-    // =========================================================================
-    // Cadena de Responsabilidad (Chain of Responsibility)
     val camposHandler = CamposHandler()
     val fechaHandler = FechaHandler()
     val rangosHandler = RangosHandler()
     camposHandler.establecerSiguiente(fechaHandler)
     fechaHandler.establecerSiguiente(rangosHandler)
 
-    // Adaptadores de Persistencia (Unit of Work)
     val verificador = VerificarDispositivoAdapter(dataSource)
-    val uow = JdbcUnitOfWork(dataSource)
 
-    // Servicio de Ingesta (Application Service)
     val servicioIngesta = ServicioIngesta(
         validacion = camposHandler,
         verificador = verificador,
@@ -91,23 +80,24 @@ fun main() {
         captacion = servicioCaptacion
     )
 
-    // Recepción MQTT con Fachada y Observer (Diagrama 1)
+    // Fachada MQTT (Eclipse Paho / EMQX Cloud TLS) + Observadores Balanza y Estación
     val mqttFacade = MqttFacade()
     val balanzaAdapter = BalanzaAdapter()
+    val ecowittAdapter = EcowittAdapter()
     val receptorBalanza = ReceptorBalanza(balanzaAdapter, servicioIngesta, mqttFacade)
+    val receptorEstacion = ReceptorEstacion(ecowittAdapter, servicioIngesta, mqttFacade)
+
     mqttFacade.suscribir("simacmart/+/balanza", receptorBalanza)
     mqttFacade.suscribir("simacmart/v1/+/balanza", receptorBalanza)
+    mqttFacade.suscribir("simacmart/+/estacion", receptorEstacion)
+    mqttFacade.suscribir("simacmart/v1/+/estacion", receptorEstacion)
+    mqttFacade.conectar()
 
-    // Recepción Ecowitt (Diagrama 1)
-    val ecowittAdapter = EcowittAdapter()
-    val ecowittController = EcowittController(ecowittAdapter, servicioIngesta)
-
-    // Controlador HTTP para Ingesta REST / Postman / Dispositivos HTTP
-    val ingestaHttpController = IngestaHttpController(servicioIngesta, servicioCaptacion)
-    ingestaHttpController.registrarRutas(servidor)
+    val ecowittHttpAdapter = EcowittHttpAdapter(ecowittAdapter, servicioIngesta)
+    val ingestaHttpController = IngestaHttpController(servicioIngesta, ecowittHttpAdapter)
 
     // =========================================================================
-    // MÓDULO 4: Dashboard con Adapter y Observer (Diagrama 4)
+    // MÓDULO 4: Dashboard, Nodos, Watchdog 10min y Notificaciones SSE (Diagrama 4)
     // =========================================================================
     val consultaQuery = JdbcConsultaMonitoreoQuery(dataSource)
     val actividadDispositivos = JdbcActividadDispositivos(dataSource)
@@ -120,15 +110,21 @@ fun main() {
     val planificadorSupervision = PlanificadorSupervision(supervisorDispositivos)
     planificadorSupervision.iniciar()
 
-    val dashboardHttpAdapter = DashboardHttpAdapter(servicioConsultaMonitoreo, servicioCuentas)
-    dashboardHttpAdapter.registrarRutas(servidor)
+    val dashboardHttpAdapter = DashboardHttpAdapter(
+        consultar = servicioConsultaMonitoreo,
+        auth = servicioCuentas,
+        queryJdbc = consultaQuery,
+        servicioCaptacion = servicioCaptacion,
+        notificacionesSse = dashboardNotificaciones
+    )
 
     // =========================================================================
-    // MÓDULO 5: Predicción Hídrica con Strategy y Adapter (Diagrama 3 - Hernández y Arce)
+    // MÓDULO 5: Predicción Hídrica con Strategy + Open-Meteo Real (Diagrama 3)
     // =========================================================================
     val almacenModelo = AlmacenModeloAdapter()
     val evaluadorArtefacto = EvaluadorArtefactoAdapter()
     val estrategiaML = PrediccionConModeloML(almacenModelo, evaluadorArtefacto)
+    val estrategiaHistorica = PromedioHistoricoMensual()
     val preparadorEntrada = PreparadorEntradaAdapter()
     val prediccionRepo = JdbcPrediccionRepository(dataSource)
 
@@ -138,10 +134,41 @@ fun main() {
         prediccionRepository = prediccionRepo
     )
 
-    val servicioPrediccionLegacy = ServicioPrediccion(PrediccionConModeloMLStrategy())
-    val prediccionController = PrediccionHttpController(servicioPrediccionLegacy)
+    val servicioPrediccion = ServicioPrediccion(PrediccionConModeloMLStrategy())
+    val prediccionController = PrediccionHttpController(
+        servicioPrediccion = servicioPrediccion,
+        servicioPrediccionMensual = servicioPrediccionMensual,
+        estrategiasMensuales = mapOf(
+            "ML" to estrategiaML,
+            "HISTORICO" to estrategiaHistorica
+        )
+    )
+
+    // =========================================================================
+    // SERVIDOR HTTP COMPARTIDO (Pool 16 hilos + Health Real)
+    // =========================================================================
+    val puertoServidor = System.getenv("PORT")?.toIntOrNull() ?: 8080
+    val servidor = ServidorHttpMonolito(
+        port = puertoServidor,
+        estadoSaludProveedor = {
+            mapOf(
+                "mqttConectado" to mqttFacade.estaConectado(),
+                "mqttBroker" to mqttFacade.brokerActual()
+            )
+        }
+    )
+
+    authController.registrarRutas(servidor)
+    ingestaHttpController.registrarRutas(servidor)
+    dashboardHttpAdapter.registrarRutas(servidor)
     prediccionController.registrarRutas(servidor)
 
-    // Iniciar servidor HTTP en el puerto configurado
+    Runtime.getRuntime().addShutdownHook(Thread {
+        println(">>> Apagando SIMACMART Backend...")
+        planificadorSupervision.detener()
+        mqttFacade.desconectar()
+        servidor.detener()
+    })
+
     servidor.iniciar()
 }

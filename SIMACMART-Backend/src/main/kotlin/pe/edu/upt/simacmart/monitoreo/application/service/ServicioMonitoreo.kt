@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/application/service/ServicioMonitoreo.kt
+ * Capa / módulo ....: Aplicación · Módulo de Monitoreo (Servicio de Consulta Compatible)
+ * Función ..........: Implementación auxiliar de ConsultarDashboardUseCase para compatibilidad de resumen diario
+ * Requerimientos ...: RF-06
+ * Calidad (RNF) ....: RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-06 Ver el dashboard del día actual
+ * Reglas de negocio : RN-02 (Conteo de vaciados)
+ * Patrones .........: Application Service
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-06)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.monitoreo.application.service
 
 import pe.edu.upt.simacmart.monitoreo.application.port.inbound.ConsultarDashboardUseCase

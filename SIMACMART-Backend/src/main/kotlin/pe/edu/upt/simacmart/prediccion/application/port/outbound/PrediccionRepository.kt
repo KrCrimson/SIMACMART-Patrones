@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/prediccion/application/port/outbound/PrediccionRepository.kt
- * Capa / módulo ....: Aplicación · Módulo de Predicción Hídrica (Puerto de Salida)
- * Función ..........: Contrato para almacenamiento y consulta de predicciones mensuales calculadas
- * Requerimientos ...: RF-08, RF-10
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad), RNF-01 (Persistencia Concurrente)
- * Casos de uso .....: CU-10 Consultar estimación de captación, CU-11 Generar proyección hídrica
- * Reglas de negocio : RN-08 (Inmutabilidad de predicción generada)
- * Patrones .........: Repository, Ports & Adapters (Hexagonal - Puerto de Salida)
- * Depende de .......: PrediccionMensual, YearMonth
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.3
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Aplicación · Módulo de Predicción (Puerto de Salida / Repository - Diagrama 3)
+ * Función ..........: Contrato PrediccionRepository para almacenar y consultar predicciones mensuales por unidad y mes objetivo
+ * Requerimientos ...: RF-11, RF-12
+ * Calidad (RNF) ....: RNF-02 (Integridad)
+ * Casos de uso .....: UC-11 Generar estimación del próximo mes, UC-12 Comparar estimación contra lo real
+ * Reglas de negocio : RN-05 (Predicción y comparación al cierre de periodo)
+ * Patrones .........: Repository, Ports & Adapters (Hexagonal)
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-11/UC-12) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.prediccion.application.port.outbound

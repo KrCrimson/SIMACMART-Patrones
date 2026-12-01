@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/prediccion/infrastructure/adapter/outbound/PromedioHistoricoMensual.kt
- * Capa / módulo ....: Infraestructura / Adaptadores · Módulo de Predicción Hídrica
- * Función ..........: Estrategia concreta de línea base estadística basada en promedio histórico
- * Requerimientos ...: RF-08
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad)
- * Casos de uso .....: CU-11 Generar proyección hídrica
- * Reglas de negocio : RN-08 (Inmutabilidad de predicción generada)
- * Patrones .........: Strategy (GoF - ConcreteStrategy)
- * Depende de .......: EstrategiaPrediccion, EntradaPrediccion, Estimacion
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.3
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Aplicación / Estrategia Concreta · Módulo de Predicción (Diagrama 3)
+ * Función ..........: ConcreteStrategy de línea base estadística que calcula el promedio mensual real sobre el histórico captado
+ * Requerimientos ...: RF-11
+ * Calidad (RNF) ....: RNF-10 (Respaldo de alta disponibilidad si falla el modelo ML)
+ * Casos de uso .....: UC-11 Generar la estimación del próximo mes
+ * Reglas de negocio : RN-05 (Predicción)
+ * Patrones .........: Strategy - ConcreteStrategy (GoF)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.2 RNF-10 y 5.2.3 UC-11) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.prediccion.infrastructure.adapter.outbound
@@ -31,7 +30,7 @@ class PromedioHistoricoMensual : EstrategiaPrediccion {
             val suma = entrada.historicoMensual.fold(BigDecimal.ZERO) { acc, v -> acc.add(v) }
             suma.divide(BigDecimal.valueOf(entrada.historicoMensual.size.toLong()), 2, RoundingMode.HALF_UP)
         } else {
-            BigDecimal("38.50")
+            BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
         }
 
         return Estimacion(

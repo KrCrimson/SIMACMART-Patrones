@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/test/kotlin/pe/edu/upt/simacmart/captacion/ServicioCaptacionTest.kt
+ * Capa / módulo ....: Pruebas Unitarias · Módulo de Captación
+ * Función ..........: Verifica cálculo de incrementos de agua, umbral de vaciado de tina (>= 5 kg) e inmunidad ante oscilaciones menores
+ * Requerimientos ...: RF-05
+ * Calidad (RNF) ....: RNF-02 (Integridad)
+ * Casos de uso .....: UC-05 Calcular el agua captada del día
+ * Reglas de negocio : RN-02 (Vaciado de la tina)
+ * Patrones .........: Unit Testing (JUnit 5 + Fake Repository)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.3 RN-02 y 5.2.3 UC-05)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.captacion
 
 import org.junit.jupiter.api.Assertions.*

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS dispositivos (
     tipo TEXT NOT NULL CHECK (tipo IN ('BALANZA', 'ESTACION')),
     clave_hash TEXT NOT NULL,
     activo INTEGER DEFAULT 1,
+    ultimo_reporte TEXT,
     creado_en TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_unidad) REFERENCES unidades(id_unidad) ON DELETE CASCADE
 );
@@ -32,7 +33,9 @@ CREATE TABLE IF NOT EXISTS lecturas_balanza (
     secuencia INTEGER NOT NULL,
     fecha_hora TEXT NOT NULL,
     peso_kg REAL NOT NULL,
+    bateria_v REAL,
     valida INTEGER DEFAULT 1,
+    calculada INTEGER DEFAULT 0,
     recibido_en TEXT DEFAULT CURRENT_TIMESTAMP,
     sincronizado INTEGER DEFAULT 1,
     UNIQUE (id_dispositivo, secuencia),
@@ -109,6 +112,8 @@ CREATE TABLE IF NOT EXISTS predicciones (
     litros_estimados REAL NOT NULL,
     confianza_pct REAL,
     estrategia TEXT NOT NULL,
+    modelo_version TEXT,
+    mes_objetivo TEXT,
     generado_en TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_unidad) REFERENCES unidades(id_unidad),
     FOREIGN KEY (id_modelo) REFERENCES modelos_ml(id_modelo)

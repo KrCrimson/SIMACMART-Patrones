@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/shared/infrastructure/db/DatabaseInitializer.kt
+ * Capa / módulo ....: Shared / Infraestructura de Persistencia
+ * Función ..........: Aplica migraciones DDL automáticas (V1__schema, V2__seed) y upgrades idempotentes al iniciar el servidor
+ * Requerimientos ...: RF-03, RF-13, RF-15
+ * Calidad (RNF) ....: RNF-02 (Integridad de esquema), RNF-09 (Portabilidad Docker/Render)
+ * Casos de uso .....: UC-03, UC-13, UC-15
+ * Reglas de negocio : RN-07 (Cuentas iniciales predefinidas)
+ * Patrones .........: Database Migrator
+ * Documento ........: Informe SRS SIMACMART (Sección 2.5 y 4.3 RN-07)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.shared.infrastructure.db
 
 import java.io.InputStreamReader
@@ -5,7 +19,7 @@ import java.sql.Connection
 
 /**
  * Inicializador y migrador automático de Base de Datos.
- * Aplica el esquema DDL y los datos semilla según el motor activo (PostgreSQL o SQLite).
+ * Aplica el esquema DDL, upgrades idempotentes y los datos semilla según el motor activo (PostgreSQL/Neon o SQLite).
  */
 object DatabaseInitializer {
 
@@ -17,24 +31,70 @@ object DatabaseInitializer {
             DatabaseConfig.obtenerConexion()
         } catch (e: Exception) {
             println(">>> [DB INITIALIZER] Error al obtener conexion: ${e.message}")
-            return
+            throw e
         }
 
         conexion.use { conn ->
-            val motor = DatabaseConfig.motorActual()
+            val motor = if (DatabaseConfig.esPostgres(conn)) TipoMotor.POSTGRESQL else TipoMotor.SQLITE
             println(">>> [DB INITIALIZER] Motor de base de datos activo: $motor")
+
+            val seedEnabled = !(System.getenv("SEED_INITIAL_DATA") ?: "true").equals("false", ignoreCase = true)
 
             if (motor == TipoMotor.POSTGRESQL) {
                 aplicarMigracion(conn, "/db/migration/V1__schema.sql")
-                aplicarMigracion(conn, "/db/migration/V2__seed.sql")
+                aplicarUpgradesPostgres(conn)
+                if (seedEnabled) {
+                    aplicarMigracion(conn, "/db/migration/V2__seed.sql")
+                }
             } else {
                 aplicarMigracion(conn, "/db/migration/V1__schema_sqlite.sql")
-                aplicarMigracion(conn, "/db/migration/V2__seed_sqlite.sql")
+                aplicarUpgradesSqlite(conn)
+                if (seedEnabled) {
+                    aplicarMigracion(conn, "/db/migration/V2__seed_sqlite.sql")
+                }
             }
 
             verificarEstado(conn)
         }
         println("=================================================================")
+    }
+
+    private fun aplicarUpgradesPostgres(conn: Connection) {
+        val upgrades = listOf(
+            "ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS ultimo_reporte TIMESTAMPTZ",
+            "ALTER TABLE lecturas_balanza ADD COLUMN IF NOT EXISTS bateria_v NUMERIC(5,2)",
+            "ALTER TABLE lecturas_balanza ADD COLUMN IF NOT EXISTS calculada BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE predicciones ADD COLUMN IF NOT EXISTS modelo_version VARCHAR(50)",
+            "ALTER TABLE predicciones ADD COLUMN IF NOT EXISTS mes_objetivo VARCHAR(10)"
+        )
+        ejecutarUpgradesSeguros(conn, upgrades)
+    }
+
+    private fun aplicarUpgradesSqlite(conn: Connection) {
+        val upgrades = listOf(
+            "ALTER TABLE dispositivos ADD COLUMN ultimo_reporte TEXT",
+            "ALTER TABLE lecturas_balanza ADD COLUMN bateria_v REAL",
+            "ALTER TABLE lecturas_balanza ADD COLUMN calculada INTEGER DEFAULT 0",
+            "ALTER TABLE predicciones ADD COLUMN modelo_version TEXT",
+            "ALTER TABLE predicciones ADD COLUMN mes_objetivo TEXT"
+        )
+        ejecutarUpgradesSeguros(conn, upgrades)
+    }
+
+    private fun ejecutarUpgradesSeguros(conn: Connection, sentencias: List<String>) {
+        conn.createStatement().use { stmt ->
+            for (sql in sentencias) {
+                try {
+                    stmt.execute(sql)
+                } catch (e: Exception) {
+                    val msg = e.message.orEmpty()
+                    if (!msg.contains("duplicate column", ignoreCase = true) &&
+                        !msg.contains("already exists", ignoreCase = true)) {
+                        println(">>> [DB INITIALIZER] Nota en upgrade: $msg")
+                    }
+                }
+            }
+        }
     }
 
     private fun aplicarMigracion(conn: Connection, rutaRecurso: String) {
@@ -45,17 +105,21 @@ object DatabaseInitializer {
         }
 
         val sqlCompleto = InputStreamReader(stream, Charsets.UTF_8).use { it.readText() }
-        val sentencias = sqlCompleto.split(";").map { it.trim() }.filter { it.isNotEmpty() }
+        // Eliminar comentarios de línea SQL (--) antes de dividir por ';'
+        val sinComentarios = sqlCompleto.lines()
+            .filterNot { it.trimStart().startsWith("--") }
+            .joinToString("\n")
+        val sentencias = sinComentarios.split(";").map { it.trim() }.filter { it.isNotEmpty() }
 
         conn.createStatement().use { stmt ->
             for (sentencia in sentencias) {
                 try {
                     stmt.execute(sentencia)
                 } catch (e: Exception) {
-                    // Ignorar errores de objetos ya existentes
-                    if (!e.message.orEmpty().contains("already exists", ignoreCase = true) &&
-                        !e.message.orEmpty().contains("duplicate", ignoreCase = true)) {
-                        println(">>> [DB INITIALIZER] Nota en sentencia: ${e.message}")
+                    val msg = e.message.orEmpty()
+                    if (!msg.contains("already exists", ignoreCase = true) &&
+                        !msg.contains("duplicate", ignoreCase = true)) {
+                        println(">>> [DB INITIALIZER] Nota en sentencia: $msg")
                     }
                 }
             }
@@ -65,16 +129,14 @@ object DatabaseInitializer {
 
     private fun verificarEstado(conn: Connection) {
         conn.createStatement().use { stmt ->
-            val rsUnidades = stmt.executeQuery("SELECT COUNT(*) FROM unidades")
-            if (rsUnidades.next()) {
-                val countUnidades = rsUnidades.getInt(1)
-                println(">>> [DB INITIALIZER] Unidades activas registradas: $countUnidades")
+            stmt.executeQuery("SELECT COUNT(*) FROM unidades").use { rs ->
+                if (rs.next()) println(">>> [DB INITIALIZER] Unidades activas registradas: ${rs.getInt(1)}")
             }
-
-            val rsCuentas = stmt.executeQuery("SELECT COUNT(*) FROM cuentas")
-            if (rsCuentas.next()) {
-                val countCuentas = rsCuentas.getInt(1)
-                println(">>> [DB INITIALIZER] Cuentas de usuario configuradas: $countCuentas")
+            stmt.executeQuery("SELECT COUNT(*) FROM dispositivos").use { rs ->
+                if (rs.next()) println(">>> [DB INITIALIZER] Dispositivos IoT registrados: ${rs.getInt(1)}")
+            }
+            stmt.executeQuery("SELECT COUNT(*) FROM cuentas").use { rs ->
+                if (rs.next()) println(">>> [DB INITIALIZER] Cuentas de usuario configuradas: ${rs.getInt(1)}")
             }
         }
     }

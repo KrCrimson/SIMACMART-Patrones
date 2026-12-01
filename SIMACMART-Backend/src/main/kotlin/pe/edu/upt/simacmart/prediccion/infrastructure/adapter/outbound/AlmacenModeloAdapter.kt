@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/prediccion/infrastructure/adapter/outbound/AlmacenModeloAdapter.kt
- * Capa / módulo ....: Infraestructura / Adaptadores · Módulo de Predicción Hídrica
- * Función ..........: Adaptador que consulta metadatos y valida hash SHA-256 del artefacto ONNX
- * Requerimientos ...: RF-09, RF-10
- * Calidad (RNF) ....: RNF-04 (Interoperabilidad ML), RNF-08 (Seguridad/Integridad)
- * Casos de uso .....: CU-11 Generar proyección hídrica
- * Reglas de negocio : RN-09 (Versionado estricto de modelo ONNX)
+ * Capa / módulo ....: Infraestructura / Adaptadores · Módulo de Predicción (Diagrama 3)
+ * Función ..........: Consulta la tabla modelos_ml y metadatos del artefacto ONNX vigente
+ * Requerimientos ...: RF-10
+ * Calidad (RNF) ....: RNF-10 (Tolerancia a fallos)
+ * Casos de uso .....: UC-10 Consumir el modelo de predicción
+ * Reglas de negocio : RN-06 (Modelo preentrenado versionado)
  * Patrones .........: Adapter (GoF)
- * Depende de .......: ObtenerModeloActivo, ModeloVersionado
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.3
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-10) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.prediccion.infrastructure.adapter.outbound
@@ -22,16 +21,17 @@ import pe.edu.upt.simacmart.shared.infrastructure.db.DatabaseConfig
 class AlmacenModeloAdapter : ObtenerModeloActivo {
 
     override fun obtener(): ModeloVersionado {
-        var version = "v1.4-pachia-rf"
-        var formato = "ONNX"
-        var ubicacion = "models/atrapanieblas_rf.onnx"
-        var hash = "sha256:9f83a218d6e3...simacmart"
+        var version = "v1.4-pachia"
+        val formato = "ONNX"
+        val ubicacion = System.getenv("ML_ONNX_PATH") ?: "models/atrapanieblas_rf.onnx"
+        val hash = "sha256:simacmart-active"
 
         try {
             DatabaseConfig.obtenerConexion().use { conn ->
-                val sql = "SELECT version, algoritmo FROM modelos_ml WHERE activo = 1 LIMIT 1"
-                conn.createStatement().use { stmt ->
-                    val rs = stmt.executeQuery(sql)
+                val sql = "SELECT version, algoritmo FROM modelos_ml WHERE activo = ? LIMIT 1"
+                conn.prepareStatement(sql).use { pstmt ->
+                    DatabaseConfig.setBoolean(pstmt, 1, true, conn)
+                    val rs = pstmt.executeQuery()
                     if (rs.next()) {
                         version = rs.getString("version") ?: version
                     }

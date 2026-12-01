@@ -10,13 +10,13 @@ VALUES
 ON CONFLICT (id_unidad) DO NOTHING;
 
 -- 2. Dispositivos Asociados
--- Hashes BCrypt correspondientes a 'clave_balanza_pachia_1' y 'clave_ecowitt_pachia_1'
+-- Hashes BCrypt reales para: 'clave_balanza_pachia_1', 'clave_ecowitt_pachia_1', 'clave_balanza_pachia_2', 'clave_ecowitt_pachia_2'
 INSERT INTO dispositivos (id_dispositivo, id_unidad, codigo, tipo, clave_hash, activo)
 VALUES
-  (1, 1, 'BAL-ESP32-01', 'BALANZA', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', true),
-  (2, 1, 'ECOWITT-GW1100', 'ESTACION', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', true),
-  (3, 2, 'BAL-ESP32-02', 'BALANZA', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', true),
-  (4, 2, 'ECOWITT-WS69', 'ESTACION', '$2a$10$wE4i.7i5Q5L1WnZqK6Yw7e4nQyN7f8w4P5q9G6u1L7n5m4K3j2i1h', true)
+  (1, 1, 'BAL-ESP32-01', 'BALANZA', '$2a$10$eoW8HyZcixYgCXkrhJYDEO0gSN6N4qFm3MYMjiMJqZ9vwHQepHVyC', true),
+  (2, 1, 'ECOWITT-GW1100', 'ESTACION', '$2a$10$mYL5fxcgHBbIMcoYLshpQ.qGPZ8lMWSXI8FIMYamJ235crvK4tA9G', true),
+  (3, 2, 'BAL-ESP32-02', 'BALANZA', '$2a$10$KzoTfrslLW3E70RmESiXr.7x8ConV488ixLooBEPgylaW3AKq1gda', true),
+  (4, 2, 'ECOWITT-WS69', 'ESTACION', '$2a$10$.usPtVFT3s/6QCuVfmfQWud0T8yAFgDlpnvjyEAt9S1ufTDE33eRa', true)
 ON CONFLICT (codigo) DO NOTHING;
 
 -- 3. Cuentas de Usuario Iniciales

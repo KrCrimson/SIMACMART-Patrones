@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/domain/model/Lectura.kt
- * Capa / módulo ....: Dominio · Módulo de Ingesta IoT
- * Función ..........: Entidad Lectura y objetos de valor para telemetría de balanzas y clima
- * Requerimientos ...: RF-01, RF-02, RF-03
- * Calidad (RNF) ....: RNF-01 (Concurrencia), RNF-03 (Tolerancia a fallos)
- * Casos de uso .....: CU-01 Registrar pesaje de balanza, CU-02 Registrar lectura meteorológica
- * Reglas de negocio : RN-01 (Validación de rangos físicos), RN-02 (Detección de duplicados)
+ * Capa / módulo ....: Dominio · Módulo de Ingesta (Entidad Lectura y Value Objects)
+ * Función ..........: Modela la entidad Lectura, DatosLectura, EstadoIngesta y ResultadoIngesta con registro inmutable de anomalías
+ * Requerimientos ...: RF-01, RF-02, RF-03, RF-04
+ * Calidad (RNF) ....: RNF-02 (Integridad), RNF-03 (Fidelidad)
+ * Casos de uso .....: UC-01, UC-02, UC-03, UC-04
+ * Reglas de negocio : RN-03 (Lecturas inválidas conservadas con motivo), RN-04 (Duplicados)
  * Patrones .........: Domain Entity, Value Object
- * Depende de .......: Java Time Instant, Java Math BigDecimal
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.1 y 4.2
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.3 y 5.2.3 UC-03/UC-04) / FD04 - Diagrama 1
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta.domain.model

@@ -1,30 +1,60 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: SIMACMART-Frontend/js/app.js
+ * Capa / módulo ....: Frontend SPA · Controlador Principal de Vistas y SSE
+ * Función ..........: Orquesta navegación SPA, polling de telemetría real, stream SSE de alertas, filtros, predicción, login JWT y alta de nodos
+ * Requerimientos ...: RF-06, RF-07, RF-08, RF-09, RF-11, RF-13, RF-14, RF-15
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-04 (Seguridad JWT), RNF-07 (Rendimiento <= 3s)
+ * Casos de uso .....: UC-06, UC-07, UC-08, UC-09, UC-11, UC-13, UC-14, UC-15
+ * Reglas de negocio : RN-01 (Acceso y gestión de nodos)
+ * Patrones .........: SPA Controller, Observer Cliente (EventSource SSE)
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-06..UC-15) / FD04 - Diagrama 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 import { CONFIG } from './config.js';
 import { ApiClient } from './api/client.js';
 import { AuthStore } from './store/authStore.js';
 import { updateKpiCards } from './components/kpiCards.js';
-import { initCharts } from './components/charts.js';
+import {
+  initCharts,
+  updateMainCaptacionChart,
+  updateHourlyBarChart,
+  updateComparativaChart,
+  updatePredictionChart
+} from './components/charts.js';
 import { renderVaciadosTable, renderHistorialTable, renderNodesGrid } from './components/eventTable.js';
 import { exportarDatosACSV } from './components/exportCsv.js';
 
 let pollingTimer = null;
+let eventSource = null;
 let lastSyncTimestamp = Date.now();
+let ultimoHistorialRegistros = [];
+let unidadesCache = [];
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  ApiClient.updateConnectionStatus(false);
   setupNavigation();
   setupLiveClock();
   setupModals();
   setupActions();
-  
-  // Inicialización de componentes gráficos
   initCharts();
-  renderVaciadosTable();
-  renderHistorialTable();
-  renderNodesGrid();
 
-  // Ciclo de actualización en vivo
-  fetchDashboardData();
+  await restoreAuthSession();
+  await cargarUnidades();
+  await sincronizarTodo();
+  conectarSse();
   startPolling();
 });
+
+function getSelectedNodeId() {
+  return Number(document.getElementById('nodeSelect')?.value || CONFIG.DEFAULT_NODE_ID);
+}
+
+function getSelectedNodeName() {
+  const id = getSelectedNodeId();
+  return unidadesCache.find(u => u.idUnidad === id)?.nombre || `Unidad #${id}`;
+}
 
 /**
  * Enrutador SPA basado en hashes de URL
@@ -34,24 +64,14 @@ function setupNavigation() {
   const panels = document.querySelectorAll('.view-panel');
 
   function navigateTo(route) {
-    navLinks.forEach(link => {
-      if (link.dataset.route === route) {
-        link.classList.add('active');
-      } else {
-        link.classList.remove('active');
-      }
-    });
-
-    panels.forEach(panel => {
-      if (panel.id === `view-${route}`) {
-        panel.classList.add('active');
-      } else {
-        panel.classList.remove('active');
-      }
-    });
-
-    // Cerrar sidebar en móvil al navegar
+    navLinks.forEach(link => link.classList.toggle('active', link.dataset.route === route));
+    panels.forEach(panel => panel.classList.toggle('active', panel.id === `view-${route}`));
     document.getElementById('sidebar')?.classList.remove('open');
+
+    if (route === 'prediccion') fetchPrediccion();
+    if (route === 'vaciados') fetchVaciados();
+    if (route === 'historial') fetchHistorialYComparativa();
+    if (route === 'nodos') cargarUnidades();
   }
 
   window.addEventListener('hashchange', () => {
@@ -59,33 +79,151 @@ function setupNavigation() {
     navigateTo(route);
   });
 
-  // Ruta inicial
   const initialRoute = window.location.hash.replace('#/', '') || 'dashboard';
   navigateTo(initialRoute);
 
-  // Botón móvil
   document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
     document.getElementById('sidebar')?.classList.toggle('open');
   });
 }
 
-/**
- * Consulta de telemetría al endpoint /dashboard/resumen
- */
+async function sincronizarTodo() {
+  await Promise.allSettled([
+    fetchDashboardData(),
+    fetchHistorialYComparativa(),
+    fetchVaciados(),
+    fetchPrediccion()
+  ]);
+}
+
+async function cargarUnidades() {
+  try {
+    const unidades = await ApiClient.request('/unidades');
+    if (Array.isArray(unidades)) {
+      unidadesCache = unidades;
+      renderNodesGrid(unidades);
+      const select = document.getElementById('nodeSelect');
+      if (select && unidades.length > 0) {
+        const prev = select.value;
+        select.innerHTML = unidades
+          .map(u => `<option value="${u.idUnidad}">${u.nombre} (${u.localidad})</option>`)
+          .join('');
+        if (unidades.some(u => String(u.idUnidad) === prev)) {
+          select.value = prev;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[SIMACMART] No se pudieron cargar unidades:', err.message);
+    renderNodesGrid([]);
+  }
+}
+
 async function fetchDashboardData() {
-  const nodeId = document.getElementById('nodeSelect')?.value || CONFIG.DEFAULT_NODE_ID;
-  const data = await ApiClient.request(`/dashboard/resumen?idUnidad=${nodeId}`);
-  
-  if (data) {
-    updateKpiCards(data);
-    lastSyncTimestamp = Date.now();
-    updateSyncCounter();
+  const nodeId = getSelectedNodeId();
+  try {
+    const data = await ApiClient.request(`/dashboard/resumen?idUnidad=${nodeId}`);
+    if (data) {
+      updateKpiCards(data);
+      lastSyncTimestamp = Date.now();
+      updateSyncCounter();
+    }
+  } catch (err) {
+    console.warn('[SIMACMART] Error obteniendo resumen:', err.message);
+  }
+}
+
+async function fetchHistorialYComparativa() {
+  const nodeId = getSelectedNodeId();
+  const rango = document.getElementById('historialPeriodo')?.value || '7d';
+  const dias = rango === '24h' ? 1 : rango === '30d' || rango === 'mes' ? 30 : 7;
+
+  try {
+    const [hist, comp] = await Promise.all([
+      ApiClient.request(`/dashboard/historial?idUnidad=${nodeId}&modo=consolidado&rango=${encodeURIComponent(rango)}`),
+      ApiClient.request(`/dashboard/comparativa?dias=${dias}`)
+    ]);
+
+    if (hist) {
+      ultimoHistorialRegistros = hist.registros || [];
+      renderHistorialTable(ultimoHistorialRegistros);
+      updateMainCaptacionChart(hist.seriePeso || [], hist.serieHumedad || []);
+      updateHourlyBarChart(hist.tramosHorarios || []);
+    }
+    if (comp) {
+      updateComparativaChart(comp);
+    }
+  } catch (err) {
+    console.warn('[SIMACMART] Error obteniendo historial/comparativa:', err.message);
+    ultimoHistorialRegistros = [];
+    renderHistorialTable([]);
+  }
+}
+
+async function fetchVaciados() {
+  const nodeId = getSelectedNodeId();
+  try {
+    const vaciados = await ApiClient.request(`/captacion/vaciados?idUnidad=${nodeId}&limite=30`);
+    renderVaciadosTable(vaciados, getSelectedNodeName());
+  } catch (err) {
+    console.warn('[SIMACMART] Error obteniendo vaciados:', err.message);
+    renderVaciadosTable([], getSelectedNodeName());
+  }
+}
+
+async function fetchPrediccion() {
+  const nodeId = getSelectedNodeId();
+  const estrategia = document.getElementById('selectStrategy')?.value || 'ML';
+  try {
+    const data = await ApiClient.request(`/prediccion/estimacion?idUnidad=${nodeId}&estrategia=${encodeURIComponent(estrategia)}`);
+    if (!data) return;
+
+    const total48El = document.getElementById('predTotal48h');
+    const recEl = document.getElementById('predRecomendacion');
+    const confEl = document.getElementById('predConfianza');
+
+    if (total48El) total48El.textContent = `${Number(data.litrosTotales48h ?? 0).toFixed(1)} Litros`;
+    if (recEl) recEl.textContent = data.recomendacionUso || 'Sin recomendación disponible.';
+    if (confEl) confEl.textContent = `${Number(data.confianzaPct ?? 0).toFixed(1)}%`;
+
+    updatePredictionChart(data);
+  } catch (err) {
+    console.warn('[SIMACMART] Error obteniendo predicción:', err.message);
   }
 }
 
 /**
- * Ciclo de sondeo regular
+ * Conexión SSE en tiempo real para alertas de salud de dispositivos (Observer)
  */
+function conectarSse() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+  if (typeof EventSource === 'undefined') return;
+
+  try {
+    const url = ApiClient.getEventsStreamUrl(getSelectedNodeId());
+    eventSource = new EventSource(url);
+    eventSource.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.evento === 'ALERTA') {
+          cargarUnidades();
+          fetchDashboardData();
+        }
+      } catch {
+        // Ignorar latidos o mensajes no JSON
+      }
+    };
+    eventSource.onerror = () => {
+      // EventSource reintenta automáticamente
+    };
+  } catch (err) {
+    console.warn('[SIMACMART SSE] No disponible:', err.message);
+  }
+}
+
 function startPolling() {
   if (pollingTimer) clearInterval(pollingTimer);
   pollingTimer = setInterval(() => {
@@ -101,81 +239,208 @@ function updateSyncCounter() {
   }
 }
 
-/**
- * Reloj en vivo en topbar
- */
 function setupLiveClock() {
   const clockEl = document.getElementById('liveClock');
   setInterval(() => {
     if (clockEl) {
-      const now = new Date();
-      clockEl.textContent = now.toLocaleTimeString('es-PE', { hour12: false });
+      clockEl.textContent = new Date().toLocaleTimeString('es-PE', { hour12: false });
     }
     updateSyncCounter();
   }, 1000);
 }
 
-/**
- * Configuración de eventos de botones
- */
 function setupActions() {
   document.getElementById('manualRefreshBtn')?.addEventListener('click', () => {
-    fetchDashboardData();
+    sincronizarTodo();
+    cargarUnidades();
   });
 
   document.getElementById('quickExportBtn')?.addEventListener('click', () => {
-    exportarDatosACSV('general');
+    exportarDatosACSV(ultimoHistorialRegistros, `unidad_${getSelectedNodeId()}`);
   });
 
   document.getElementById('btnExportHistorialCsv')?.addEventListener('click', () => {
-    exportarDatosACSV('historial');
+    exportarDatosACSV(ultimoHistorialRegistros, `historial_unidad_${getSelectedNodeId()}`);
+  });
+
+  document.getElementById('btnFiltrarHistorial')?.addEventListener('click', () => {
+    fetchHistorialYComparativa();
+  });
+
+  document.getElementById('historialPeriodo')?.addEventListener('change', () => {
+    fetchHistorialYComparativa();
+  });
+
+  document.getElementById('selectStrategy')?.addEventListener('change', () => {
+    fetchPrediccion();
   });
 
   document.getElementById('nodeSelect')?.addEventListener('change', () => {
-    fetchDashboardData();
+    sincronizarTodo();
+    conectarSse();
   });
 }
 
+async function restoreAuthSession() {
+  if (!AuthStore.isAuthenticated()) {
+    renderAuthUi(null);
+    return;
+  }
+  try {
+    const me = await ApiClient.request('/auth/me');
+    if (me?.exito && me.usuario) {
+      AuthStore.setSession(AuthStore.getToken(), me.usuario);
+      renderAuthUi(me.usuario);
+    } else {
+      AuthStore.clearSession();
+      renderAuthUi(null);
+    }
+  } catch {
+    AuthStore.clearSession();
+    renderAuthUi(null);
+  }
+}
+
+function renderAuthUi(user) {
+  const authBtn = document.getElementById('authActionBtn');
+  const nameEl = document.getElementById('userName');
+  const roleEl = document.getElementById('userRole');
+  const avatarEl = document.getElementById('userAvatar');
+
+  if (user) {
+    if (authBtn) authBtn.textContent = 'Cerrar Sesión';
+    if (nameEl) nameEl.textContent = user.nombre || user.usuario;
+    if (roleEl) roleEl.textContent = user.rol || 'OPERADOR';
+    if (avatarEl) avatarEl.textContent = (user.usuario || 'US').slice(0, 2).toUpperCase();
+  } else {
+    if (authBtn) authBtn.textContent = 'Iniciar Sesión';
+    if (nameEl) nameEl.textContent = 'Invitado (Solo lectura)';
+    if (roleEl) roleEl.textContent = 'SIN SESIÓN';
+    if (avatarEl) avatarEl.textContent = '--';
+  }
+}
+
 /**
- * Modal de Login y Autenticación
+ * Modales: Login JWT real y Registro de Nuevo Nodo + Dispositivos IoT
  */
 function setupModals() {
   const modal = document.getElementById('loginModal');
   const authBtn = document.getElementById('authActionBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
   const closeBtn = document.getElementById('closeLoginModal');
   const cancelBtn = document.getElementById('cancelLoginBtn');
   const loginForm = document.getElementById('loginForm');
+  const loginError = document.getElementById('loginError');
+
+  const cerrarSesion = () => {
+    AuthStore.clearSession();
+    renderAuthUi(null);
+    conectarSse();
+  };
 
   authBtn?.addEventListener('click', () => {
     if (AuthStore.isAuthenticated()) {
-      AuthStore.clearSession();
-      authBtn.textContent = 'Iniciar Sesión';
-      document.getElementById('userName').textContent = 'Operador Pachía';
-      document.getElementById('userRole').textContent = 'OPERADOR';
+      cerrarSesion();
     } else {
+      if (loginError) loginError.style.display = 'none';
       modal?.classList.add('open');
     }
   });
 
+  logoutBtn?.addEventListener('click', cerrarSesion);
   closeBtn?.addEventListener('click', () => modal?.classList.remove('open'));
   cancelBtn?.addEventListener('click', () => modal?.classList.remove('open'));
 
   loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const usuario = document.getElementById('inputUsuario').value;
+    if (loginError) loginError.style.display = 'none';
+    const usuario = document.getElementById('inputUsuario').value.trim();
     const password = document.getElementById('inputPassword').value;
 
-    const res = await ApiClient.request('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ usuario, password })
-    });
+    try {
+      const res = await ApiClient.request('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ usuario, password })
+      });
 
-    if (res && (res.token || res.exito)) {
-      AuthStore.setSession(res.token || 'jwt_simacmart_session', res.usuario || { usuario, rol: 'ADMINISTRADOR' });
-      document.getElementById('userName').textContent = usuario;
-      document.getElementById('userRole').textContent = res.usuario?.rol || 'ADMINISTRADOR';
-      authBtn.textContent = 'Cerrar Sesión';
-      modal?.classList.remove('open');
+      if (res && res.exito && res.token) {
+        AuthStore.setSession(res.token, res.usuario);
+        renderAuthUi(res.usuario);
+        modal?.classList.remove('open');
+        conectarSse();
+      } else {
+        throw new Error(res?.error || 'Credenciales inválidas');
+      }
+    } catch (err) {
+      if (loginError) {
+        loginError.textContent = err.message || 'No se pudo iniciar sesión.';
+        loginError.style.display = 'block';
+      }
+    }
+  });
+
+  // Modal de Registro de Nuevo Nodo
+  const nodoModal = document.getElementById('nuevoNodoModal');
+  const btnNuevoNodo = document.getElementById('btnNuevoNodo');
+  const closeNodoBtn = document.getElementById('closeNodoModal');
+  const cancelNodoBtn = document.getElementById('cancelNodoBtn');
+  const nodoForm = document.getElementById('nuevoNodoForm');
+  const nodoError = document.getElementById('nodoError');
+  const nodoResultado = document.getElementById('nodoResultado');
+
+  btnNuevoNodo?.addEventListener('click', () => {
+    if (!AuthStore.isAuthenticated()) {
+      if (loginError) {
+        loginError.textContent = 'Inicie sesión para registrar un nuevo nodo.';
+        loginError.style.display = 'block';
+      }
+      modal?.classList.add('open');
+      return;
+    }
+    if (nodoError) nodoError.style.display = 'none';
+    if (nodoResultado) nodoResultado.style.display = 'none';
+    nodoModal?.classList.add('open');
+  });
+
+  closeNodoBtn?.addEventListener('click', () => nodoModal?.classList.remove('open'));
+  cancelNodoBtn?.addEventListener('click', () => nodoModal?.classList.remove('open'));
+
+  nodoForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (nodoError) nodoError.style.display = 'none';
+    if (nodoResultado) nodoResultado.style.display = 'none';
+
+    const payload = {
+      nombre: document.getElementById('nodoNombre').value.trim(),
+      localidad: document.getElementById('nodoLocalidad').value.trim(),
+      latitud: Number(document.getElementById('nodoLatitud').value),
+      longitud: Number(document.getElementById('nodoLongitud').value),
+      capacidadTinaKg: Number(document.getElementById('nodoCapacidad').value || 50),
+      codigoBalanza: document.getElementById('nodoCodigoBalanza').value.trim(),
+      codigoEstacion: document.getElementById('nodoCodigoEstacion').value.trim()
+    };
+
+    try {
+      const res = await ApiClient.request('/unidades', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      await cargarUnidades();
+      if (nodoResultado) {
+        const keysHtml = (res.dispositivos || [])
+          .map(d => `<div><strong>${d.codigo} (${d.tipo}):</strong> <code>${d.apiKey}</code></div>`)
+          .join('');
+        nodoResultado.innerHTML = `<strong>Nodo #${res.idUnidad} registrado.</strong>` +
+          (keysHtml ? `<div style="margin-top:6px;">Guarda estas API Keys (solo se muestran una vez):${keysHtml}</div>` : '');
+        nodoResultado.style.display = 'block';
+      }
+      nodoForm.reset();
+    } catch (err) {
+      if (nodoError) {
+        nodoError.textContent = err.message || 'Error al registrar nodo.';
+        nodoError.style.display = 'block';
+      }
     }
   });
 }

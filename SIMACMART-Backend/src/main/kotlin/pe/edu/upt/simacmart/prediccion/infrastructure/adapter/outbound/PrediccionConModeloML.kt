@@ -1,16 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/prediccion/infrastructure/adapter/outbound/PrediccionConModeloML.kt
- * Capa / módulo ....: Infraestructura / Adaptadores · Módulo de Predicción Hídrica
- * Función ..........: Estrategia concreta que ejecuta inferencia de Machine Learning con ONNX
- * Requerimientos ...: RF-09, RF-10
- * Calidad (RNF) ....: RNF-04 (Interoperabilidad ML), RNF-02 (Mantenibilidad)
- * Casos de uso .....: CU-11 Generar proyección hídrica
- * Reglas de negocio : RN-09 (Versionado estricto de modelo ONNX)
- * Patrones .........: Strategy (GoF - ConcreteStrategy), Adapter (GoF)
- * Depende de .......: ObtenerModeloActivo, EvaluarModelo, EntradaPrediccion, Estimacion
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.3
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Aplicación / Estrategia Concreta · Módulo de Predicción (Diagrama 3)
+ * Función ..........: ConcreteStrategy que consume ObtenerModeloActivo y EvaluarModelo para generar Estimacion mensual
+ * Requerimientos ...: RF-10, RF-11
+ * Calidad (RNF) ....: RNF-10 (Tolerancia a fallos)
+ * Casos de uso .....: UC-10 Consumir modelo de predicción, UC-11 Generar estimación del próximo mes
+ * Reglas de negocio : RN-05 (Predicción), RN-06 (Modelo preentrenado)
+ * Patrones .........: Strategy - ConcreteStrategy (GoF)
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-10/UC-11) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.prediccion.infrastructure.adapter.outbound

@@ -1,14 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/ingesta/application/port/inbound/IngestaUseCases.kt
- * Capa / módulo ....: Aplicación · Módulo de Ingesta IoT
- * Función ..........: DTOs y casos de uso para controladores de entrada HTTP
+ * Capa / módulo ....: Aplicación · Módulo de Ingesta (Puertos de Entrada y DTOs)
+ * Función ..........: Contratos IngestaBalanzaUseCase, IngestaEcowittUseCase y DTOs de transferencia de telemetría
  * Requerimientos ...: RF-01, RF-02
- * Calidad (RNF) ....: RNF-01 (Concurrencia)
- * Casos de uso .....: CU-01 Registrar pesaje de balanza, CU-02 Registrar lectura meteorológica
- * Reglas de negocio : RN-01, RN-02
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART)
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-08 (Escalabilidad)
+ * Casos de uso .....: UC-01 Recibir lectura de la balanza, UC-02 Obtener datos de la estación Ecowitt
+ * Reglas de negocio : RN-03 (Lecturas inválidas), RN-04 (Duplicados)
+ * Patrones .........: Ports & Adapters (Hexagonal - Puertos de Entrada), DTO
+ * Documento ........: Informe SRS SIMACMART (Sección 4.1 y 5.2.3 UC-01/UC-02)
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.ingesta.application.port.inbound

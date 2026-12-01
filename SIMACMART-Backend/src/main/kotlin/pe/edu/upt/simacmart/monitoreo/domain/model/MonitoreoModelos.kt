@@ -1,15 +1,15 @@
 /**
  * === SIMACMART · Trazabilidad ===
  * Archivo ..........: src/main/kotlin/pe/edu/upt/simacmart/monitoreo/domain/model/MonitoreoModelos.kt
- * Capa / módulo ....: Dominio · Módulo de Monitoreo y Dashboard
- * Función ..........: Entidades ActividadDispositivo, AlertaDispositivo y DTOs de cálculo y series temporales
- * Requerimientos ...: RF-06, RF-07
- * Calidad (RNF) ....: RNF-02 (Mantenibilidad), RNF-05 (Tiempo de respuesta <= 3s)
- * Casos de uso .....: CU-06 Consultar KPIs del dashboard, CU-07 Visualizar series históricas, CU-09 Monitorear salud de nodos
- * Reglas de negocio : RN-04 (Silencio de dispositivo tras 2 intervalos esperados = 10 min)
- * Patrones .........: Domain Entity, Value Object
- * Documento ........: FD04 - Informe de Arquitectura de Software (SAD SIMACMART), Sección 4.4
- * Autores ..........: Hernández y Arce (Ingeniería de Sistemas - UPT)
+ * Capa / módulo ....: Dominio · Módulo de Monitoreo (Entidades y DTOs)
+ * Función ..........: ActividadDispositivo (plazoVencimiento y estaSilenciado = 2x intervalo), AlertaDispositivo, Variable y DTOs de dashboard/nodos
+ * Requerimientos ...: RF-06, RF-07, RF-08, RF-15, RF-16
+ * Calidad (RNF) ....: RNF-03 (Fidelidad), RNF-07 (Rendimiento)
+ * Casos de uso .....: UC-06 (Excepción nodo desactualizado), UC-07, UC-08, UC-15, UC-16
+ * Reglas de negocio : RN-01 (Gestión de nodos)
+ * Patrones .........: Domain Entity, Value Object, DTO
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-06..UC-08 y UC-15/UC-16) / FD04 - Diagrama 4
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
  * =========================================================================================
  */
 package pe.edu.upt.simacmart.monitoreo.domain.model
@@ -30,7 +30,9 @@ data class ActividadDispositivo(
     val activadoEn: Instant,
     val ultimoReporte: Instant?,
     val ultimaMedicion: Instant?,
-    val intervaloEsperado: Duration = Duration.ofMinutes(5)
+    val intervaloEsperado: Duration = Duration.ofMinutes(5),
+    val codigo: String = "",
+    val tipo: String = ""
 ) {
     /**
      * Plazo máximo antes de considerar silencio (2 x intervalo = 10 minutos).
@@ -41,7 +43,8 @@ data class ActividadDispositivo(
     }
 
     /**
-     * Retorna true si ha superado el plazo de vencimiento sin reportar.
+     * Retorna true si ha superado el plazo de vencimiento (2 × intervalo desde último reporte o activación).
+     * Alineado exactamente al Diagrama 4 (`Dominio::ActividadDispositivo`).
      */
     fun estaSilenciado(ahora: Instant = Instant.now()): Boolean {
         return ahora.isAfter(plazoVencimiento())
@@ -62,7 +65,7 @@ data class EstadoCalculoDTO(
     val unidadId: String,
     val ultimaCaptacionCalculada: Instant?,
     val pendienteMasAntiguo: Instant?,
-    val estado: String = "AL_DIA"
+    val estado: String = "SIN_DATOS"
 )
 
 data class PuntoSerieDto(
@@ -82,12 +85,23 @@ data class ResumenDiaDTO(
     val idUnidad: String,
     val nombreUnidad: String,
     val localidad: String,
+    val capacidadTinaKg: Double = 50.0,
     val captacionLitrosHoy: Double,
-    val pesoActualKg: Double,
-    val temperaturaC: Double,
-    val humedadPct: Double,
-    val vientoMs: Double,
-    val radiacionWm2: Double,
+    val litrosHoy: Double = captacionLitrosHoy,
+    val pesoActualKg: Double?,
+    val pesoActualBalanzaKg: Double? = pesoActualKg,
+    val bateriaV: Double? = null,
+    val temperaturaC: Double?,
+    val humedadPct: Double?,
+    val vientoMs: Double?,
+    val radiacionWm2: Double?,
+    val lluviaMm: Double? = null,
+    val puntoRocioC: Double? = null,
+    val vaciadosRegistrados: Int = 0,
+    val ultimoVaciado: String? = null,
+    val tieneDatosBalanza: Boolean = false,
+    val tieneDatosEstacion: Boolean = false,
+    val motorBd: String = "SQLITE",
     val estadoCalculo: EstadoCalculoDTO,
     val dispositivos: List<ActividadDispositivo>
 )
@@ -98,10 +112,60 @@ data class HistorialDTO(
     val puntos: List<PuntoSerieDto>
 )
 
+data class RegistroHistorialDto(
+    val fechaHora: String,
+    val idUnidad: Int,
+    val nombreUnidad: String,
+    val pesoKg: Double?,
+    val litrosCaptados: Double?,
+    val humedadPct: Double?,
+    val temperaturaC: Double?,
+    val vientoMs: Double?,
+    val radiacionWm2: Double?,
+    val valida: Boolean
+)
+
+data class TramoHorarioDto(
+    val etiqueta: String,
+    val litros: Double
+)
+
+data class SerieUnidadComparativaDto(
+    val idUnidad: Int,
+    val nombreUnidad: String,
+    val valores: List<Double>
+)
+
+data class ComparativaUnidadesDto(
+    val etiquetas: List<String>,
+    val series: List<SerieUnidadComparativaDto>
+)
+
 data class CompararDTO(
     val unidadId: String,
     val mesObjetivo: String,
     val litrosRealesCosechados: Double,
     val litrosMetaProyectadosML: Double,
     val desviacionPct: Double
+)
+
+data class DispositivoEstadoDto(
+    val idDispositivo: Int,
+    val idUnidad: Int,
+    val codigo: String,
+    val tipo: String,
+    val activo: Boolean,
+    val ultimoReporte: String?,
+    val silenciado: Boolean
+)
+
+data class UnidadConDispositivosDto(
+    val idUnidad: Int,
+    val nombre: String,
+    val localidad: String,
+    val latitud: Double,
+    val longitud: Double,
+    val capacidadTinaKg: Double,
+    val activo: Boolean,
+    val dispositivos: List<DispositivoEstadoDto>
 )

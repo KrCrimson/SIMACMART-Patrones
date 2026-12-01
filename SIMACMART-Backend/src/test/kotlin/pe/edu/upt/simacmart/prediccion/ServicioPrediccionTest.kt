@@ -1,3 +1,17 @@
+/**
+ * === SIMACMART · Trazabilidad ===
+ * Archivo ..........: src/test/kotlin/pe/edu/upt/simacmart/prediccion/ServicioPrediccionTest.kt
+ * Capa / módulo ....: Pruebas Unitarias · Módulo de Predicción (Diagrama 3)
+ * Función ..........: Verifica el patrón Strategy conmutando dinámicamente entre Modelo ML y Promedio Histórico Estacional
+ * Requerimientos ...: RF-10, RF-11
+ * Calidad (RNF) ....: RNF-10 (Tolerancia a fallos)
+ * Casos de uso .....: UC-10 Consumir modelo de predicción, UC-11 Generar estimación
+ * Reglas de negocio : RN-05 (Predicción), RN-06 (Modelo preentrenado)
+ * Patrones .........: Unit Testing (JUnit 5) · Strategy
+ * Documento ........: Informe SRS SIMACMART (Sección 5.2.3 UC-10/UC-11) / FD04 - Diagrama 3
+ * Autores ..........: Arce Bracamonte, Lavarello Vidaurre y Hernández Cruz (Ingeniería de Sistemas - UPT)
+ * =========================================================================================
+ */
 package pe.edu.upt.simacmart.prediccion
 
 import org.junit.jupiter.api.Assertions.*
