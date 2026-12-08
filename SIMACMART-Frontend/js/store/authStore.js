@@ -26,9 +26,9 @@ export const AuthStore = {
   getUser() {
     try {
       const data = localStorage.getItem(USER_KEY);
-      return data ? JSON.parse(data) : { id: 1, usuario: 'Operador Pachía', rol: 'OPERADOR' };
+      return data ? JSON.parse(data) : null;
     } catch {
-      return { id: 1, usuario: 'Operador Pachía', rol: 'OPERADOR' };
+      return null;
     }
   },
 

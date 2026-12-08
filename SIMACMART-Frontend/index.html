@@ -45,19 +45,19 @@
           <span class="nav-label">Dashboard en Vivo</span>
           <span class="nav-badge pulse-dot"></span>
         </a>
-        <a href="#/historial" class="nav-item" data-route="historial" id="nav-historial">
+        <a href="#/historial" class="nav-item" data-route="historial" id="nav-historial" data-auth-required="true" style="display:none;">
           <span class="nav-icon">📈</span>
           <span class="nav-label">Historial y Filtros</span>
         </a>
-        <a href="#/vaciados" class="nav-item" data-route="vaciados" id="nav-vaciados">
+        <a href="#/vaciados" class="nav-item" data-route="vaciados" id="nav-vaciados" data-auth-required="true" style="display:none;">
           <span class="nav-icon">💧</span>
           <span class="nav-label">Eventos de Vaciado</span>
         </a>
-        <a href="#/prediccion" class="nav-item" data-route="prediccion" id="nav-prediccion">
+        <a href="#/prediccion" class="nav-item" data-route="prediccion" id="nav-prediccion" data-auth-required="true" style="display:none;">
           <span class="nav-icon">🔮</span>
           <span class="nav-label">Predicción Hídrica</span>
         </a>
-        <a href="#/nodos" class="nav-item" data-route="nodos" id="nav-nodos">
+        <a href="#/nodos" class="nav-item" data-route="nodos" id="nav-nodos" data-auth-required="true" style="display:none;">
           <span class="nav-icon">🛰️</span>
           <span class="nav-label">Gestión de Nodos</span>
         </a>
@@ -73,12 +73,12 @@
         </div>
 
         <div class="user-profile-badge" id="userProfileBadge">
-          <div class="user-avatar" id="userAvatar">OP</div>
+          <div class="user-avatar" id="userAvatar">--</div>
           <div class="user-info">
-            <strong id="userName">Operador Pachía</strong>
-            <small id="userRole">OPERADOR</small>
+            <strong id="userName">Invitado (Solo lectura)</strong>
+            <small id="userRole">SIN SESIÓN</small>
           </div>
-          <button class="logout-btn" id="logoutBtn" title="Cerrar sesión">🚪</button>
+          <button class="logout-btn" id="logoutBtn" title="Cerrar sesión" style="display:none;">🚪</button>
         </div>
       </div>
     </aside>
@@ -93,8 +93,7 @@
           <div class="unit-selector-wrapper">
             <label for="nodeSelect" class="selector-label">📍 Estación Activa:</label>
             <select id="nodeSelect" class="unit-select">
-              <option value="1">Nodo Pachía #01 (Atrapanieblas Prototipo 1)</option>
-              <option value="2">Nodo Pachía #02 (Unidad de Validación 2)</option>
+              <option value="">Sin nodos registrados</option>
             </select>
           </div>
         </div>
@@ -104,7 +103,7 @@
             <span class="clock-icon">🕒</span>
             <span id="liveClock">--:--:--</span>
           </div>
-          <button class="action-btn export-btn" id="quickExportBtn">
+          <button class="action-btn export-btn" id="quickExportBtn" data-auth-required="true" style="display:none;">
             <span>📥</span> Exportar CSV
           </button>
           <button class="action-btn refresh-btn" id="manualRefreshBtn" title="Forzar sincronización">
@@ -268,7 +267,7 @@
 
           <div class="comparison-card">
             <div class="comparison-header">
-              <h3>Comparativa Hídrica: Nodo Pachía #01 vs. Nodo Pachía #02</h3>
+              <h3>Comparativa Hídrica entre Nodos</h3>
               <p>Rendimiento por metro cuadrado de malla atrapanieblas tipo Raschel</p>
             </div>
             <div class="chart-canvas-box" style="height: 320px;">
@@ -279,7 +278,7 @@
           <div class="table-card">
             <div class="table-header-row">
               <h3>Registros Históricos Consolidados</h3>
-              <button class="action-btn" id="btnExportHistorialCsv">📥 Descargar Vista en CSV</button>
+              <button class="action-btn" id="btnExportHistorialCsv" data-auth-required="true" style="display:none;">📥 Descargar Vista en CSV</button>
             </div>
             <div class="table-responsive">
               <table class="data-table" id="tablaHistorial">

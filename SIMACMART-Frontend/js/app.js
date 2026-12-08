@@ -48,39 +48,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function getSelectedNodeId() {
-  return Number(document.getElementById('nodeSelect')?.value || CONFIG.DEFAULT_NODE_ID);
+  const raw = document.getElementById('nodeSelect')?.value;
+  if (!raw) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
 function getSelectedNodeName() {
   const id = getSelectedNodeId();
+  if (!id) return 'Sin nodo';
   return unidadesCache.find(u => u.idUnidad === id)?.nombre || `Unidad #${id}`;
+}
+
+function activateRoute(route) {
+  const allowedRoute = AuthStore.isAuthenticated() ? route : 'dashboard';
+  const navLinks = document.querySelectorAll('.sidebar-nav .nav-item');
+  const panels = document.querySelectorAll('.view-panel');
+
+  if (allowedRoute !== route && window.location.hash !== '#/dashboard') {
+    window.location.hash = '#/dashboard';
+  }
+
+  navLinks.forEach(link => link.classList.toggle('active', link.dataset.route === allowedRoute));
+  panels.forEach(panel => panel.classList.toggle('active', panel.id === `view-${allowedRoute}`));
+  document.getElementById('sidebar')?.classList.remove('open');
+
+  if (allowedRoute === 'prediccion') fetchPrediccion();
+  if (allowedRoute === 'vaciados') fetchVaciados();
+  if (allowedRoute === 'historial') fetchHistorialYComparativa();
+  if (allowedRoute === 'nodos') cargarUnidades();
 }
 
 /**
  * Enrutador SPA basado en hashes de URL
  */
 function setupNavigation() {
-  const navLinks = document.querySelectorAll('.sidebar-nav .nav-item');
-  const panels = document.querySelectorAll('.view-panel');
-
-  function navigateTo(route) {
-    navLinks.forEach(link => link.classList.toggle('active', link.dataset.route === route));
-    panels.forEach(panel => panel.classList.toggle('active', panel.id === `view-${route}`));
-    document.getElementById('sidebar')?.classList.remove('open');
-
-    if (route === 'prediccion') fetchPrediccion();
-    if (route === 'vaciados') fetchVaciados();
-    if (route === 'historial') fetchHistorialYComparativa();
-    if (route === 'nodos') cargarUnidades();
-  }
-
   window.addEventListener('hashchange', () => {
     const route = window.location.hash.replace('#/', '') || 'dashboard';
-    navigateTo(route);
+    activateRoute(route);
   });
 
   const initialRoute = window.location.hash.replace('#/', '') || 'dashboard';
-  navigateTo(initialRoute);
+  activateRoute(initialRoute);
 
   document.getElementById('mobileMenuBtn')?.addEventListener('click', () => {
     document.getElementById('sidebar')?.classList.toggle('open');
@@ -88,12 +97,12 @@ function setupNavigation() {
 }
 
 async function sincronizarTodo() {
-  await Promise.allSettled([
-    fetchDashboardData(),
-    fetchHistorialYComparativa(),
-    fetchVaciados(),
-    fetchPrediccion()
-  ]);
+  if (!getSelectedNodeId()) return;
+  const tareas = [fetchDashboardData(), fetchHistorialYComparativa()];
+  if (AuthStore.isAuthenticated()) {
+    tareas.push(fetchVaciados(), fetchPrediccion());
+  }
+  await Promise.allSettled(tareas);
 }
 
 async function cargarUnidades() {
@@ -103,13 +112,17 @@ async function cargarUnidades() {
       unidadesCache = unidades;
       renderNodesGrid(unidades);
       const select = document.getElementById('nodeSelect');
-      if (select && unidades.length > 0) {
-        const prev = select.value;
-        select.innerHTML = unidades
-          .map(u => `<option value="${u.idUnidad}">${u.nombre} (${u.localidad})</option>`)
-          .join('');
-        if (unidades.some(u => String(u.idUnidad) === prev)) {
-          select.value = prev;
+      if (select) {
+        if (unidades.length > 0) {
+          const prev = select.value;
+          select.innerHTML = unidades
+            .map(u => `<option value="${u.idUnidad}">${u.nombre} (${u.localidad})</option>`)
+            .join('');
+          if (unidades.some(u => String(u.idUnidad) === prev)) {
+            select.value = prev;
+          }
+        } else {
+          select.innerHTML = '<option value="">Sin nodos registrados</option>';
         }
       }
     }
@@ -121,6 +134,7 @@ async function cargarUnidades() {
 
 async function fetchDashboardData() {
   const nodeId = getSelectedNodeId();
+  if (!nodeId) return;
   try {
     const data = await ApiClient.request(`/dashboard/resumen?idUnidad=${nodeId}`);
     if (data) {
@@ -135,18 +149,24 @@ async function fetchDashboardData() {
 
 async function fetchHistorialYComparativa() {
   const nodeId = getSelectedNodeId();
+  if (!nodeId) return;
   const rango = document.getElementById('historialPeriodo')?.value || '7d';
   const dias = rango === '24h' ? 1 : rango === '30d' || rango === 'mes' ? 30 : 7;
 
   try {
-    const [hist, comp] = await Promise.all([
-      ApiClient.request(`/dashboard/historial?idUnidad=${nodeId}&modo=consolidado&rango=${encodeURIComponent(rango)}`),
-      ApiClient.request(`/dashboard/comparativa?dias=${dias}`)
-    ]);
+    const promesas = [
+      ApiClient.request(`/dashboard/historial?idUnidad=${nodeId}&modo=consolidado&rango=${encodeURIComponent(rango)}`)
+    ];
+    if (AuthStore.isAuthenticated()) {
+      promesas.push(ApiClient.request(`/dashboard/comparativa?dias=${dias}`));
+    }
+    const [hist, comp] = await Promise.all(promesas);
 
     if (hist) {
       ultimoHistorialRegistros = hist.registros || [];
-      renderHistorialTable(ultimoHistorialRegistros);
+      if (AuthStore.isAuthenticated()) {
+        renderHistorialTable(ultimoHistorialRegistros);
+      }
       updateMainCaptacionChart(hist.seriePeso || [], hist.serieHumedad || []);
       updateHourlyBarChart(hist.tramosHorarios || []);
     }
@@ -162,6 +182,7 @@ async function fetchHistorialYComparativa() {
 
 async function fetchVaciados() {
   const nodeId = getSelectedNodeId();
+  if (!nodeId || !AuthStore.isAuthenticated()) return;
   try {
     const vaciados = await ApiClient.request(`/captacion/vaciados?idUnidad=${nodeId}&limite=30`);
     renderVaciadosTable(vaciados, getSelectedNodeName());
@@ -173,6 +194,7 @@ async function fetchVaciados() {
 
 async function fetchPrediccion() {
   const nodeId = getSelectedNodeId();
+  if (!nodeId || !AuthStore.isAuthenticated()) return;
   const estrategia = document.getElementById('selectStrategy')?.value || 'ML';
   try {
     const data = await ApiClient.request(`/prediccion/estimacion?idUnidad=${nodeId}&estrategia=${encodeURIComponent(estrategia)}`);
@@ -200,10 +222,11 @@ function conectarSse() {
     eventSource.close();
     eventSource = null;
   }
-  if (typeof EventSource === 'undefined') return;
+  const nodeId = getSelectedNodeId();
+  if (typeof EventSource === 'undefined' || !nodeId) return;
 
   try {
-    const url = ApiClient.getEventsStreamUrl(getSelectedNodeId());
+    const url = ApiClient.getEventsStreamUrl(nodeId);
     eventSource = new EventSource(url);
     eventSource.onmessage = (ev) => {
       try {
@@ -256,10 +279,12 @@ function setupActions() {
   });
 
   document.getElementById('quickExportBtn')?.addEventListener('click', () => {
+    if (!AuthStore.isAuthenticated()) return;
     exportarDatosACSV(ultimoHistorialRegistros, `unidad_${getSelectedNodeId()}`);
   });
 
   document.getElementById('btnExportHistorialCsv')?.addEventListener('click', () => {
+    if (!AuthStore.isAuthenticated()) return;
     exportarDatosACSV(ultimoHistorialRegistros, `historial_unidad_${getSelectedNodeId()}`);
   });
 
@@ -303,11 +328,18 @@ async function restoreAuthSession() {
 
 function renderAuthUi(user) {
   const authBtn = document.getElementById('authActionBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
   const nameEl = document.getElementById('userName');
   const roleEl = document.getElementById('userRole');
   const avatarEl = document.getElementById('userAvatar');
+  const isLoggedIn = !!user;
 
-  if (user) {
+  document.querySelectorAll('[data-auth-required="true"]').forEach(el => {
+    el.style.display = isLoggedIn ? '' : 'none';
+  });
+  if (logoutBtn) logoutBtn.style.display = isLoggedIn ? '' : 'none';
+
+  if (isLoggedIn) {
     if (authBtn) authBtn.textContent = 'Cerrar Sesión';
     if (nameEl) nameEl.textContent = user.nombre || user.usuario;
     if (roleEl) roleEl.textContent = user.rol || 'OPERADOR';
@@ -317,6 +349,7 @@ function renderAuthUi(user) {
     if (nameEl) nameEl.textContent = 'Invitado (Solo lectura)';
     if (roleEl) roleEl.textContent = 'SIN SESIÓN';
     if (avatarEl) avatarEl.textContent = '--';
+    activateRoute('dashboard');
   }
 }
 
@@ -367,6 +400,7 @@ function setupModals() {
         AuthStore.setSession(res.token, res.usuario);
         renderAuthUi(res.usuario);
         modal?.classList.remove('open');
+        sincronizarTodo();
         conectarSse();
       } else {
         throw new Error(res?.error || 'Credenciales inválidas');
