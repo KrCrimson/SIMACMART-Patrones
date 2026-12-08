@@ -2,6 +2,7 @@ services:
   - type: web
     name: simacmart-backend
     env: docker
+    rootDir: SIMACMART-Backend
     dockerfilePath: Dockerfile
     plan: free
     region: ohio
