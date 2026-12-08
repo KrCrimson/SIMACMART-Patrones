@@ -18,5 +18,5 @@
  * por ejemplo: 'https://simacmart-backend.onrender.com/api/v1'
  */
 window.SIMACMART_CONFIG = window.SIMACMART_CONFIG || {
-  API_BASE_URL: ''
+  API_BASE_URL: 'https://simacmart-backend.onrender.com/api/v1'
 };
