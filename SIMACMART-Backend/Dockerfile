@@ -9,7 +9,7 @@ FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /build
 
 # Copiar archivos de Gradle primero para cachear capas de dependencias
-COPY gradlew gradlew.bat ./
+COPY gradlew ./
 COPY gradle gradle/
 COPY build.gradle.kts settings.gradle.kts ./
 
