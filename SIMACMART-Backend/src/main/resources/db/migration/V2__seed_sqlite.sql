@@ -1,18 +1,6 @@
 -- ============================================================================
--- SIMACMART: Datos Semilla SQLite
+-- SIMACMART: Datos Semilla SQLite (Cuentas y Modelo ML Base)
 -- ============================================================================
-INSERT OR IGNORE INTO unidades (id_unidad, nombre, localidad, latitud, longitud, capacidad_tina_kg, activo)
-VALUES 
-  (1, 'Nodo Pachía Central #01', 'Pachía (Tacna) - Sector Calientes', -17.894200, -70.152300, 50.00, 1),
-  (2, 'Nodo Pachía Experimental #02', 'Pachía (Tacna) - Cerro Blanco', -17.881000, -70.141500, 50.00, 1);
-
-INSERT OR IGNORE INTO dispositivos (id_dispositivo, id_unidad, codigo, tipo, clave_hash, activo)
-VALUES
-  (1, 1, 'BAL-ESP32-01', 'BALANZA', '$2a$10$eoW8HyZcixYgCXkrhJYDEO0gSN6N4qFm3MYMjiMJqZ9vwHQepHVyC', 1),
-  (2, 1, 'ECOWITT-GW1100', 'ESTACION', '$2a$10$mYL5fxcgHBbIMcoYLshpQ.qGPZ8lMWSXI8FIMYamJ235crvK4tA9G', 1),
-  (3, 2, 'BAL-ESP32-02', 'BALANZA', '$2a$10$KzoTfrslLW3E70RmESiXr.7x8ConV488ixLooBEPgylaW3AKq1gda', 1),
-  (4, 2, 'ECOWITT-WS69', 'ESTACION', '$2a$10$.usPtVFT3s/6QCuVfmfQWud0T8yAFgDlpnvjyEAt9S1ufTDE33eRa', 1);
-
 INSERT OR IGNORE INTO cuentas (id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo)
 VALUES
   (1, 'admin', 'Administrador del Sistema SIMACMART', 'admin@simacmart.upt.pe', '$2a$10$C4FuAitSuT0xysyR0LDi5.LhAqI5LMC9xv1.dfGFDIAt61rsH8Rwe', 'ADMINISTRADOR', 1),

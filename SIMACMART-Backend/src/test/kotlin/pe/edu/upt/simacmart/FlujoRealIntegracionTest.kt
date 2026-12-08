@@ -98,12 +98,17 @@ class FlujoRealIntegracionTest {
         assertFalse(servicioCuentas.sesionVigente("Bearer mock_jwt_token_falso_1234567890"))
         assertFalse(servicioCuentas.sesionVigente("admin_token_secret"))
 
-        // 2. Dashboard inicialmente vacío (sin datos falsos)
+        // 2. Registrar unidad y dispositivos de prueba (ya no vienen en el seed)
         val consultaQuery = JdbcConsultaMonitoreoQuery(ds)
+        val idUnidadPrueba = consultaQuery.crearUnidad("Nodo Prueba Integracion", "Pachia Test", -17.8942, -70.1523, 50.0)
+        consultaQuery.registrarDispositivo(idUnidadPrueba, "BAL-ESP32-01", "BALANZA", "clave_balanza_pachia_1")
+        consultaQuery.registrarDispositivo(idUnidadPrueba, "ECOWITT-GW1100", "ESTACION", "clave_ecowitt_pachia_1")
+
+        // Dashboard inicialmente vacío (sin datos falsos)
         val actividad = JdbcActividadDispositivos(ds)
         val monitoreo = ServicioConsultaMonitoreo(consultaQuery, actividad)
 
-        val resumenInicial = monitoreo.resumenDia("1")
+        val resumenInicial = monitoreo.resumenDia(idUnidadPrueba.toString())
         assertEquals(0.0, resumenInicial.captacionLitrosHoy)
         assertNull(resumenInicial.pesoActualKg)
         assertNull(resumenInicial.temperaturaC)
