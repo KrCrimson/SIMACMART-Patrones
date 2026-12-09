@@ -46,12 +46,15 @@ object DatabaseInitializer {
                 if (seedEnabled) {
                     aplicarMigracion(conn, "/db/migration/V2__seed.sql")
                 }
+                limpiarNodosFicticios(conn)
+                sincronizarSecuenciasPostgres(conn)
             } else {
                 aplicarMigracion(conn, "/db/migration/V1__schema_sqlite.sql")
                 aplicarUpgradesSqlite(conn)
                 if (seedEnabled) {
                     aplicarMigracion(conn, "/db/migration/V2__seed_sqlite.sql")
                 }
+                limpiarNodosFicticios(conn)
             }
 
             verificarEstado(conn)
@@ -79,6 +82,31 @@ object DatabaseInitializer {
             "ALTER TABLE predicciones ADD COLUMN mes_objetivo TEXT"
         )
         ejecutarUpgradesSeguros(conn, upgrades)
+    }
+
+    private fun limpiarNodosFicticios(conn: Connection) {
+        val filtro = "SELECT id_unidad FROM unidades WHERE nombre IN ('Nodo Pachía Central #01', 'Nodo Pachía Experimental #02')"
+        val sentencias = listOf(
+            "DELETE FROM predicciones WHERE id_unidad IN ($filtro)",
+            "DELETE FROM pronostico WHERE id_unidad IN ($filtro)",
+            "DELETE FROM captacion_agua WHERE id_unidad IN ($filtro)",
+            "DELETE FROM eventos WHERE id_unidad IN ($filtro)",
+            "DELETE FROM lecturas_balanza WHERE id_unidad IN ($filtro)",
+            "DELETE FROM lecturas_estacion WHERE id_unidad IN ($filtro)",
+            "DELETE FROM dispositivos WHERE id_unidad IN ($filtro)",
+            "DELETE FROM unidades WHERE nombre IN ('Nodo Pachía Central #01', 'Nodo Pachía Experimental #02')"
+        )
+        ejecutarUpgradesSeguros(conn, sentencias)
+    }
+
+    private fun sincronizarSecuenciasPostgres(conn: Connection) {
+        val secuencias = listOf(
+            "SELECT setval(pg_get_serial_sequence('cuentas', 'id_cuenta'), COALESCE((SELECT MAX(id_cuenta) FROM cuentas), 1), (SELECT COUNT(*) > 0 FROM cuentas))",
+            "SELECT setval(pg_get_serial_sequence('unidades', 'id_unidad'), COALESCE((SELECT MAX(id_unidad) FROM unidades), 1), (SELECT COUNT(*) > 0 FROM unidades))",
+            "SELECT setval(pg_get_serial_sequence('dispositivos', 'id_dispositivo'), COALESCE((SELECT MAX(id_dispositivo) FROM dispositivos), 1), (SELECT COUNT(*) > 0 FROM dispositivos))",
+            "SELECT setval(pg_get_serial_sequence('modelos_ml', 'id_modelo'), COALESCE((SELECT MAX(id_modelo) FROM modelos_ml), 1), (SELECT COUNT(*) > 0 FROM modelos_ml))"
+        )
+        ejecutarUpgradesSeguros(conn, secuencias)
     }
 
     private fun ejecutarUpgradesSeguros(conn: Connection, sentencias: List<String>) {
