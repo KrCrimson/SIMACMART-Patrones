@@ -61,6 +61,10 @@
           <span class="nav-icon">🛰️</span>
           <span class="nav-label">Gestión de Nodos</span>
         </a>
+        <a href="#/usuarios" class="nav-item" data-route="usuarios" id="nav-usuarios" data-auth-required="true" data-admin-only="true" style="display:none;">
+          <span class="nav-icon">👥</span>
+          <span class="nav-label">Gestión de Usuarios</span>
+        </a>
       </nav>
 
       <div class="sidebar-footer">
@@ -399,6 +403,40 @@
           </div>
         </section>
 
+        <!-- ============================================== -->
+        <!-- VISTA 6: GESTIÓN DE USUARIOS (SOLO ADMIN, UC-17) -->
+        <!-- ============================================== -->
+        <section class="view-panel" id="view-usuarios">
+          <div class="view-header">
+            <div>
+              <h1 class="view-title">Gestión de Usuarios y Cuentas</h1>
+              <p class="view-subtitle">Listado de usuarios del sistema, edición del perfil Administrador y registro de cuentas (RN-07)</p>
+            </div>
+            <button class="action-btn primary-btn" id="btnNuevoUsuario">+ Nuevo Usuario</button>
+          </div>
+
+          <div class="table-card">
+            <div class="table-responsive">
+              <table class="data-table" id="tablaUsuarios">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Usuario</th>
+                    <th>Nombre Completo</th>
+                    <th>Correo</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="usuariosTableBody">
+                  <!-- Inyectado vía JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
@@ -473,6 +511,57 @@
         <div class="modal-actions">
           <button type="button" class="action-btn" id="cancelNodoBtn">Cerrar</button>
           <button type="submit" class="action-btn primary-btn">Guardar Nodo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE CREACIÓN / EDICIÓN DE USUARIO (ADMIN) -->
+  <div class="modal-backdrop" id="usuarioModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="usuarioModalTitle">Nuevo Usuario</h3>
+        <button class="close-modal-btn" id="closeUsuarioModal">✕</button>
+      </div>
+      <form id="usuarioForm" class="modal-form">
+        <input type="hidden" id="usrId">
+        <div class="form-group">
+          <label for="usrUsuario">Usuario</label>
+          <input type="text" id="usrUsuario" placeholder="ej. operador2" required>
+        </div>
+        <div class="form-group">
+          <label for="usrNombre">Nombre Completo</label>
+          <input type="text" id="usrNombre" placeholder="ej. Sebastian Arce Bracamonte" required>
+        </div>
+        <div class="form-group">
+          <label for="usrCorreo">Correo</label>
+          <input type="email" id="usrCorreo" placeholder="usuario@simacmart.upt.pe" required>
+        </div>
+        <div class="form-group">
+          <label for="usrPassword" id="usrPasswordLabel">Contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="usrPassword" placeholder="••••••••">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group">
+            <label for="usrRol">Rol</label>
+            <select id="usrRol" class="custom-select">
+              <option value="OPERADOR">OPERADOR</option>
+              <option value="INVESTIGADOR">INVESTIGADOR</option>
+              <option value="ADMINISTRADOR" disabled>ADMINISTRADOR</option>
+            </select>
+          </div>
+          <div class="form-group" id="usrActivoGroup" style="display:none;">
+            <label for="usrActivo">Estado</label>
+            <select id="usrActivo" class="custom-select">
+              <option value="true">Activo</option>
+              <option value="false">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-error" id="usuarioError" style="display: none;"></div>
+        <div class="modal-actions">
+          <button type="button" class="action-btn" id="cancelUsuarioBtn">Cancelar</button>
+          <button type="submit" class="action-btn primary-btn" id="submitUsuarioBtn">Guardar</button>
         </div>
       </form>
     </div>

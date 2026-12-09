@@ -23,7 +23,7 @@ import {
   updateComparativaChart,
   updatePredictionChart
 } from './components/charts.js';
-import { renderVaciadosTable, renderHistorialTable, renderNodesGrid } from './components/eventTable.js';
+import { renderVaciadosTable, renderHistorialTable, renderNodesGrid, renderUsuariosTable } from './components/eventTable.js';
 import { exportarDatosACSV } from './components/exportCsv.js';
 
 let pollingTimer = null;
@@ -31,6 +31,7 @@ let eventSource = null;
 let lastSyncTimestamp = Date.now();
 let ultimoHistorialRegistros = [];
 let unidadesCache = [];
+let usuariosCache = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
   ApiClient.updateConnectionStatus(false);
@@ -60,8 +61,15 @@ function getSelectedNodeName() {
   return unidadesCache.find(u => u.idUnidad === id)?.nombre || `Unidad #${id}`;
 }
 
+function isAdmin() {
+  return AuthStore.getUser()?.rol === 'ADMINISTRADOR';
+}
+
 function activateRoute(route) {
-  const allowedRoute = AuthStore.isAuthenticated() ? route : 'dashboard';
+  let allowedRoute = AuthStore.isAuthenticated() ? route : 'dashboard';
+  if (allowedRoute === 'usuarios' && !isAdmin()) {
+    allowedRoute = 'dashboard';
+  }
   const navLinks = document.querySelectorAll('.sidebar-nav .nav-item');
   const panels = document.querySelectorAll('.view-panel');
 
@@ -77,6 +85,7 @@ function activateRoute(route) {
   if (allowedRoute === 'vaciados') fetchVaciados();
   if (allowedRoute === 'historial') fetchHistorialYComparativa();
   if (allowedRoute === 'nodos') cargarUnidades();
+  if (allowedRoute === 'usuarios') cargarUsuarios();
 }
 
 /**
@@ -129,6 +138,20 @@ async function cargarUnidades() {
   } catch (err) {
     console.warn('[SIMACMART] No se pudieron cargar unidades:', err.message);
     renderNodesGrid([]);
+  }
+}
+
+async function cargarUsuarios() {
+  if (!isAdmin()) return;
+  try {
+    const usuarios = await ApiClient.request('/auth/usuarios');
+    if (Array.isArray(usuarios)) {
+      usuariosCache = usuarios;
+      renderUsuariosTable(usuarios, openEditUsuarioModal);
+    }
+  } catch (err) {
+    console.warn('[SIMACMART] No se pudieron cargar usuarios:', err.message);
+    renderUsuariosTable([]);
   }
 }
 
@@ -333,9 +356,14 @@ function renderAuthUi(user) {
   const roleEl = document.getElementById('userRole');
   const avatarEl = document.getElementById('userAvatar');
   const isLoggedIn = !!user;
+  const adminUser = user?.rol === 'ADMINISTRADOR';
 
   document.querySelectorAll('[data-auth-required="true"]').forEach(el => {
-    el.style.display = isLoggedIn ? '' : 'none';
+    if (el.dataset.adminOnly === 'true') {
+      el.style.display = adminUser ? '' : 'none';
+    } else {
+      el.style.display = isLoggedIn ? '' : 'none';
+    }
   });
   if (logoutBtn) logoutBtn.style.display = isLoggedIn ? '' : 'none';
 
@@ -477,4 +505,114 @@ function setupModals() {
       }
     }
   });
+
+  // Modal de Creación / Edición de Usuarios (Solo ADMINISTRADOR)
+  const usuarioModal = document.getElementById('usuarioModal');
+  const btnNuevoUsuario = document.getElementById('btnNuevoUsuario');
+  const closeUsuarioBtn = document.getElementById('closeUsuarioModal');
+  const cancelUsuarioBtn = document.getElementById('cancelUsuarioBtn');
+  const usuarioForm = document.getElementById('usuarioForm');
+  const usuarioError = document.getElementById('usuarioError');
+
+  btnNuevoUsuario?.addEventListener('click', () => openCreateUsuarioModal());
+  closeUsuarioBtn?.addEventListener('click', () => usuarioModal?.classList.remove('open'));
+  cancelUsuarioBtn?.addEventListener('click', () => usuarioModal?.classList.remove('open'));
+
+  usuarioForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (usuarioError) usuarioError.style.display = 'none';
+
+    const idVal = document.getElementById('usrId').value.trim();
+    const usuario = document.getElementById('usrUsuario').value.trim();
+    const nombreCompleto = document.getElementById('usrNombre').value.trim();
+    const correo = document.getElementById('usrCorreo').value.trim();
+    const password = document.getElementById('usrPassword').value;
+    const rol = document.getElementById('usrRol').value;
+    const activo = document.getElementById('usrActivo').value === 'true';
+
+    try {
+      if (!idVal) {
+        if (password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        await ApiClient.request('/auth/registro', {
+          method: 'POST',
+          body: JSON.stringify({ usuario, nombreCompleto, correo, password, rol })
+        });
+      } else {
+        const body = { idCuenta: Number(idVal), usuario, nombreCompleto, correo, rol, activo };
+        if (password) body.password = password;
+        const res = await ApiClient.request('/auth/usuarios', {
+          method: 'PUT',
+          body: JSON.stringify(body)
+        });
+        if (res?.token && res?.usuario) {
+          AuthStore.setSession(res.token, res.usuario);
+          renderAuthUi(res.usuario);
+        }
+      }
+      usuarioModal?.classList.remove('open');
+      await cargarUsuarios();
+    } catch (err) {
+      if (usuarioError) {
+        usuarioError.textContent = err.message || 'No se pudo guardar el usuario.';
+        usuarioError.style.display = 'block';
+      }
+    }
+  });
+}
+
+function openCreateUsuarioModal() {
+  const modal = document.getElementById('usuarioModal');
+  const title = document.getElementById('usuarioModalTitle');
+  const err = document.getElementById('usuarioError');
+  const passInput = document.getElementById('usrPassword');
+  const passLabel = document.getElementById('usrPasswordLabel');
+  const rolSelect = document.getElementById('usrRol');
+  const activoGroup = document.getElementById('usrActivoGroup');
+
+  document.getElementById('usuarioForm')?.reset();
+  document.getElementById('usrId').value = '';
+  if (title) title.textContent = 'Registrar Nuevo Usuario';
+  if (err) err.style.display = 'none';
+  if (passInput) passInput.required = true;
+  if (passLabel) passLabel.textContent = 'Contraseña (mín. 6 caracteres)';
+  if (rolSelect) {
+    rolSelect.disabled = false;
+    rolSelect.value = 'OPERADOR';
+  }
+  if (activoGroup) activoGroup.style.display = 'none';
+  modal?.classList.add('open');
+}
+
+function openEditUsuarioModal(u) {
+  const modal = document.getElementById('usuarioModal');
+  const title = document.getElementById('usuarioModalTitle');
+  const err = document.getElementById('usuarioError');
+  const passInput = document.getElementById('usrPassword');
+  const passLabel = document.getElementById('usrPasswordLabel');
+  const rolSelect = document.getElementById('usrRol');
+  const activoGroup = document.getElementById('usrActivoGroup');
+  const activoSelect = document.getElementById('usrActivo');
+  const esAdmin = u.rol === 'ADMINISTRADOR';
+
+  document.getElementById('usrId').value = String(u.id);
+  document.getElementById('usrUsuario').value = u.usuario || '';
+  document.getElementById('usrNombre').value = u.nombre || '';
+  document.getElementById('usrCorreo').value = u.correo || '';
+  if (passInput) {
+    passInput.value = '';
+    passInput.required = false;
+  }
+  if (passLabel) passLabel.textContent = 'Nueva Contraseña (dejar vacío para no cambiar)';
+  if (rolSelect) {
+    rolSelect.value = u.rol || 'OPERADOR';
+    rolSelect.disabled = esAdmin;
+  }
+  if (activoGroup) activoGroup.style.display = '';
+  if (activoSelect) {
+    activoSelect.value = u.activo ? 'true' : 'false';
+    activoSelect.disabled = esAdmin;
+  }
+  if (title) title.textContent = `Editar Usuario #${u.id}`;
+  if (err) err.style.display = 'none';
+  modal?.classList.add('open');
 }

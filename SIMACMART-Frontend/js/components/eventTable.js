@@ -146,3 +146,41 @@ export function renderNodesGrid(unidades = []) {
     </div>
   `).join('');
 }
+
+export function renderUsuariosTable(usuarios = [], onEdit = null) {
+  const tbody = document.getElementById('usuariosTableBody');
+  if (!tbody) return;
+
+  const lista = Array.isArray(usuarios) ? usuarios : [];
+  if (lista.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align:center; padding: 24px; color: var(--text-muted);">
+          No hay usuarios registrados o no tienes permisos de administrador.
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = lista.map(u => `
+    <tr>
+      <td><strong>#${escapeHtml(u.id)}</strong></td>
+      <td><code>${escapeHtml(u.usuario)}</code></td>
+      <td>${escapeHtml(u.nombre)}</td>
+      <td>${escapeHtml(u.correo)}</td>
+      <td><span class="badge-tag ${u.rol === 'ADMINISTRADOR' ? 'badge-vaciado' : 'badge-ok'}">${escapeHtml(u.rol)}</span></td>
+      <td><span class="badge-tag ${u.activo ? 'badge-ok' : 'badge-vaciado'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td><button class="action-btn btn-edit-user" data-user-id="${escapeHtml(u.id)}">✏️ Editar</button></td>
+    </tr>
+  `).join('');
+
+  if (typeof onEdit === 'function') {
+    tbody.querySelectorAll('.btn-edit-user').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.userId);
+        const found = lista.find(x => Number(x.id) === id);
+        if (found) onEdit(found);
+      });
+    });
+  }
+}
