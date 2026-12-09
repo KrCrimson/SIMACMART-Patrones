@@ -32,6 +32,8 @@ let lastSyncTimestamp = Date.now();
 let ultimoHistorialRegistros = [];
 let unidadesCache = [];
 let usuariosCache = [];
+let nodoMap = null;
+let nodoMarker = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   ApiClient.updateConnectionStatus(false);
@@ -459,10 +461,22 @@ function setupModals() {
       modal?.classList.add('open');
       return;
     }
+    nodoForm?.reset();
     if (nodoError) nodoError.style.display = 'none';
     if (nodoResultado) nodoResultado.style.display = 'none';
     nodoModal?.classList.add('open');
+    abrirMapaSelectorNodo();
   });
+
+  const syncMapaDesdeInputs = () => {
+    const lat = parseFloat(document.getElementById('nodoLatitud')?.value);
+    const lng = parseFloat(document.getElementById('nodoLongitud')?.value);
+    if (nodoMap && Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      fijarMarcadorNodo(lat, lng, true);
+    }
+  };
+  document.getElementById('nodoLatitud')?.addEventListener('change', syncMapaDesdeInputs);
+  document.getElementById('nodoLongitud')?.addEventListener('change', syncMapaDesdeInputs);
 
   closeNodoBtn?.addEventListener('click', () => nodoModal?.classList.remove('open'));
   cancelNodoBtn?.addEventListener('click', () => nodoModal?.classList.remove('open'));
@@ -615,4 +629,57 @@ function openEditUsuarioModal(u) {
   if (title) title.textContent = `Editar Usuario #${u.id}`;
   if (err) err.style.display = 'none';
   modal?.classList.add('open');
+}
+
+function abrirMapaSelectorNodo() {
+  if (typeof window.L === 'undefined') return;
+  const container = document.getElementById('nodoMapPicker');
+  if (!container) return;
+
+  if (!nodoMap) {
+    const calle = window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    });
+    const satelite = window.L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: '&copy; Esri' }
+    );
+
+    nodoMap = window.L.map(container, {
+      center: [-17.95, -70.20],
+      zoom: 11,
+      layers: [calle]
+    });
+    window.L.control.layers({ Mapa: calle, Satélite: satelite }).addTo(nodoMap);
+
+    nodoMap.on('click', (e) => {
+      fijarMarcadorNodo(e.latlng.lat, e.latlng.lng, false);
+    });
+  } else if (nodoMarker) {
+    nodoMap.removeLayer(nodoMarker);
+    nodoMarker = null;
+  }
+
+  setTimeout(() => nodoMap?.invalidateSize(), 180);
+}
+
+function fijarMarcadorNodo(lat, lng, centrar = false) {
+  const latInput = document.getElementById('nodoLatitud');
+  const lngInput = document.getElementById('nodoLongitud');
+  if (latInput) latInput.value = Number(lat).toFixed(6);
+  if (lngInput) lngInput.value = Number(lng).toFixed(6);
+
+  if (!nodoMap || typeof window.L === 'undefined') return;
+  if (!nodoMarker) {
+    nodoMarker = window.L.marker([lat, lng], { draggable: true }).addTo(nodoMap);
+    nodoMarker.on('dragend', (ev) => {
+      const pos = ev.target.getLatLng();
+      if (latInput) latInput.value = pos.lat.toFixed(6);
+      if (lngInput) lngInput.value = pos.lng.toFixed(6);
+    });
+  } else {
+    nodoMarker.setLatLng([lat, lng]);
+  }
+  if (centrar) nodoMap.setView([lat, lng], Math.max(nodoMap.getZoom(), 14));
 }

@@ -17,6 +17,10 @@
   <!-- Chart.js para visualización de series temporales -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
+  <!-- Leaflet para selección interactiva de ubicación en mapa -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
   <!-- Hilos de Estilo CSS -->
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/layout.css">
@@ -468,7 +472,7 @@
 
   <!-- MODAL DE REGISTRO DE NUEVO NODO / DISPOSITIVOS -->
   <div class="modal-backdrop" id="nuevoNodoModal">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width: 560px; max-height: 92vh; overflow-y: auto;">
       <div class="modal-header">
         <h3>Registrar Nuevo Nodo de Atrapanieblas</h3>
         <button class="close-modal-btn" id="closeNodoModal">✕</button>
@@ -482,18 +486,22 @@
           <label for="nodoLocalidad">Localidad / Sector</label>
           <input type="text" id="nodoLocalidad" placeholder="ej. Pachía (Tacna) - Sector Alto" required>
         </div>
+        <div class="form-group">
+          <label>Ubicación en el Mapa <small style="color: var(--text-muted); font-weight: 400;">(haz clic o arrastra el marcador)</small></label>
+          <div id="nodoMapPicker" style="height: 220px; width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14);"></div>
+        </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
           <div class="form-group">
             <label for="nodoLatitud">Latitud</label>
-            <input type="number" step="0.000001" id="nodoLatitud" value="-17.8942" required>
+            <input type="number" step="0.000001" id="nodoLatitud" placeholder="-17.894200" required>
           </div>
           <div class="form-group">
             <label for="nodoLongitud">Longitud</label>
-            <input type="number" step="0.000001" id="nodoLongitud" value="-70.1523" required>
+            <input type="number" step="0.000001" id="nodoLongitud" placeholder="-70.152300" required>
           </div>
           <div class="form-group">
             <label for="nodoCapacidad">Tina (kg)</label>
-            <input type="number" step="0.5" id="nodoCapacidad" value="50.0" required>
+            <input type="number" step="0.5" min="1" id="nodoCapacidad" placeholder="50.0" required>
           </div>
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
