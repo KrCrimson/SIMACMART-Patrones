@@ -19,6 +19,7 @@ import org.mindrot.jbcrypt.BCrypt
 import pe.edu.upt.simacmart.cuentas.application.port.inbound.*
 import pe.edu.upt.simacmart.cuentas.application.port.outbound.CuentaRepositoryPort
 import pe.edu.upt.simacmart.cuentas.domain.model.Cuenta
+import pe.edu.upt.simacmart.cuentas.domain.model.Rol
 import pe.edu.upt.simacmart.shared.infrastructure.http.JsonUtils
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -39,7 +40,7 @@ class ServicioCuentas(
     private val cuentaRepo: CuentaRepositoryPort,
     private val jwtSecret: String = System.getenv("JWT_SECRET")?.takeIf { it.length >= 16 }
         ?: "simacmart-upt-pachia-dev-secret-change-in-production-2026"
-) : LoginUseCase, CrearCuentaUseCase, AutenticarSesion {
+) : LoginUseCase, CrearCuentaUseCase, ListarCuentasUseCase, ActualizarCuentaUseCase, AutenticarSesion {
 
     private val encoder = Base64.getUrlEncoder().withoutPadding()
     private val decoder = Base64.getUrlDecoder()
@@ -68,6 +69,50 @@ class ServicioCuentas(
         val id = cuentaRepo.guardar(nueva)
         require(id > 0) { "No se pudo crear la cuenta (usuario o correo duplicado)." }
         return nueva.copy(idCuenta = id)
+    }
+
+    override fun listarTodas(): List<Cuenta> = cuentaRepo.listarTodas()
+
+    override fun ejecutar(comando: ActualizarCuentaComando): Cuenta {
+        val actual = cuentaRepo.buscarPorId(comando.idCuenta)
+            ?: throw IllegalArgumentException("Cuenta #${comando.idCuenta} no encontrada.")
+
+        val nuevoUsuario = comando.usuario?.trim()?.takeIf { it.isNotBlank() } ?: actual.usuario
+        val nuevoNombre = comando.nombreCompleto?.trim()?.takeIf { it.isNotBlank() } ?: actual.nombreCompleto
+        val nuevoCorreo = comando.correo?.trim()?.takeIf { it.isNotBlank() } ?: actual.correo
+
+        val nuevoRol = comando.rol ?: actual.rol
+        if (actual.rol != Rol.ADMINISTRADOR && nuevoRol == Rol.ADMINISTRADOR) {
+            throw IllegalArgumentException("RN-07: No se permite promover usuarios a ADMINISTRADOR.")
+        }
+        if (actual.rol == Rol.ADMINISTRADOR && nuevoRol != Rol.ADMINISTRADOR) {
+            throw IllegalArgumentException("No se puede cambiar el rol del ADMINISTRADOR principal.")
+        }
+
+        val nuevoActivo = comando.activo ?: actual.activo
+        if (actual.rol == Rol.ADMINISTRADOR && !nuevoActivo) {
+            throw IllegalArgumentException("No se puede desactivar la cuenta de ADMINISTRADOR.")
+        }
+
+        val nuevoHash = if (!comando.passwordPlano.isNullOrBlank()) {
+            require(comando.passwordPlano.length >= 6) { "La contraseña debe tener al menos 6 caracteres." }
+            BCrypt.hashpw(comando.passwordPlano, BCrypt.gensalt(10))
+        } else {
+            actual.passwordHash
+        }
+
+        val actualizada = actual.copy(
+            usuario = nuevoUsuario,
+            nombreCompleto = nuevoNombre,
+            correo = nuevoCorreo,
+            passwordHash = nuevoHash,
+            rol = nuevoRol,
+            activo = nuevoActivo
+        )
+        require(cuentaRepo.actualizar(actualizada)) {
+            "No se pudo actualizar la cuenta (usuario o correo duplicado)."
+        }
+        return actualizada
     }
 
     /**

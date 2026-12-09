@@ -56,6 +56,51 @@ class PostgresCuentaRepository : CuentaRepositoryPort {
         return null
     }
 
+    override fun buscarPorId(idCuenta: Int): Cuenta? {
+        val sql = """
+            SELECT id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo, creado_en
+            FROM cuentas
+            WHERE id_cuenta = ?
+            LIMIT 1
+        """.trimIndent()
+        try {
+            DatabaseConfig.obtenerConexion().use { conn ->
+                conn.prepareStatement(sql).use { pstmt ->
+                    pstmt.setInt(1, idCuenta)
+                    val rs = pstmt.executeQuery()
+                    if (rs.next()) {
+                        return mapearCuenta(rs)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            println("[CuentasRepo] Error al buscar cuenta #$idCuenta: ${e.message}")
+        }
+        return null
+    }
+
+    override fun listarTodas(): List<Cuenta> {
+        val sql = """
+            SELECT id_cuenta, usuario, nombre_completo, correo, password_hash, rol, activo, creado_en
+            FROM cuentas
+            ORDER BY id_cuenta ASC
+        """.trimIndent()
+        val lista = mutableListOf<Cuenta>()
+        try {
+            DatabaseConfig.obtenerConexion().use { conn ->
+                conn.createStatement().use { stmt ->
+                    val rs = stmt.executeQuery(sql)
+                    while (rs.next()) {
+                        lista.add(mapearCuenta(rs))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            println("[CuentasRepo] Error al listar cuentas: ${e.message}")
+        }
+        return lista
+    }
+
     override fun guardar(cuenta: Cuenta): Int {
         val sql = "INSERT INTO cuentas (usuario, nombre_completo, correo, password_hash, rol, activo) VALUES (?, ?, ?, ?, ?, ?)"
         try {
@@ -76,5 +121,43 @@ class PostgresCuentaRepository : CuentaRepositoryPort {
             println("[CuentasRepo] Error al guardar usuario ${cuenta.usuario}: ${e.message}")
         }
         return 0
+    }
+
+    override fun actualizar(cuenta: Cuenta): Boolean {
+        val sql = """
+            UPDATE cuentas
+            SET usuario = ?, nombre_completo = ?, correo = ?, password_hash = ?, rol = ?, activo = ?
+            WHERE id_cuenta = ?
+        """.trimIndent()
+        try {
+            DatabaseConfig.obtenerConexion().use { conn ->
+                conn.prepareStatement(sql).use { pstmt ->
+                    pstmt.setString(1, cuenta.usuario)
+                    pstmt.setString(2, cuenta.nombreCompleto)
+                    pstmt.setString(3, cuenta.correo)
+                    pstmt.setString(4, cuenta.passwordHash)
+                    pstmt.setString(5, cuenta.rol.name)
+                    DatabaseConfig.setBoolean(pstmt, 6, cuenta.activo, conn)
+                    pstmt.setInt(7, cuenta.idCuenta)
+                    return pstmt.executeUpdate() > 0
+                }
+            }
+        } catch (e: Exception) {
+            println("[CuentasRepo] Error al actualizar cuenta #${cuenta.idCuenta}: ${e.message}")
+        }
+        return false
+    }
+
+    private fun mapearCuenta(rs: java.sql.ResultSet): Cuenta {
+        return Cuenta(
+            idCuenta = rs.getInt("id_cuenta"),
+            usuario = rs.getString("usuario"),
+            nombreCompleto = rs.getString("nombre_completo"),
+            correo = rs.getString("correo") ?: "",
+            passwordHash = rs.getString("password_hash"),
+            rol = Rol.valueOf(rs.getString("rol").uppercase()),
+            activo = rs.getBoolean("activo"),
+            creadoEn = DatabaseConfig.getInstant(rs, "creado_en") ?: Instant.now()
+        )
     }
 }

@@ -17,6 +17,7 @@ package pe.edu.upt.simacmart.cuentas
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mindrot.jbcrypt.BCrypt
+import pe.edu.upt.simacmart.cuentas.application.port.inbound.ActualizarCuentaComando
 import pe.edu.upt.simacmart.cuentas.application.port.inbound.LoginComando
 import pe.edu.upt.simacmart.cuentas.application.port.outbound.CuentaRepositoryPort
 import pe.edu.upt.simacmart.cuentas.application.service.ServicioCuentas
@@ -32,13 +33,24 @@ class FakeCuentaRepository : CuentaRepositoryPort {
         return cuentas.find { it.usuario.equals(usuario, ignoreCase = true) }
     }
 
+    override fun buscarPorId(idCuenta: Int): Cuenta? {
+        return cuentas.find { it.idCuenta == idCuenta }
+    }
+
+    override fun listarTodas(): List<Cuenta> = cuentas.toList()
+
     override fun guardar(cuenta: Cuenta): Int {
         val id = cuentas.size + 1
         cuentas.add(cuenta.copy(idCuenta = id))
         return id
     }
 
-    
+    override fun actualizar(cuenta: Cuenta): Boolean {
+        val idx = cuentas.indexOfFirst { it.idCuenta == cuenta.idCuenta }
+        if (idx < 0) return false
+        cuentas[idx] = cuenta
+        return true
+    }
 }
 
 class ServicioCuentasTest {
@@ -76,5 +88,29 @@ class ServicioCuentasTest {
         val resultado = servicio.ejecutar(LoginComando(usuario = "fantasma", passwordPlano = "123456"))
 
         assertNull(resultado)
+    }
+
+    @Test
+    fun `debe listar todas las cuentas y permitir editar al administrador`() {
+        val fakeRepo = FakeCuentaRepository()
+        val hash = BCrypt.hashpw("admin123", BCrypt.gensalt(10))
+        fakeRepo.agregar(Cuenta(idCuenta = 1, usuario = "admin", nombreCompleto = "Admin", correo = "a@a.com", passwordHash = hash, rol = Rol.ADMINISTRADOR))
+        fakeRepo.agregar(Cuenta(idCuenta = 2, usuario = "operador", nombreCompleto = "Op", correo = "o@a.com", passwordHash = hash, rol = Rol.OPERADOR))
+
+        val servicio = ServicioCuentas(fakeRepo)
+        assertEquals(2, servicio.listarTodas().size)
+
+        val editado = servicio.ejecutar(
+            ActualizarCuentaComando(
+                idCuenta = 1,
+                usuario = "sebastian",
+                nombreCompleto = "Sebastian Arce",
+                correo = "sebastian@simacmart.upt.pe",
+                passwordPlano = "nuevaClave123"
+            )
+        )
+        assertEquals("sebastian", editado.usuario)
+        assertEquals("Sebastian Arce", editado.nombreCompleto)
+        assertNotNull(servicio.ejecutar(LoginComando("sebastian", "nuevaClave123")))
     }
 }

@@ -15,6 +15,7 @@
 package pe.edu.upt.simacmart.cuentas.infrastructure.adapter.inbound
 
 import com.google.gson.JsonObject
+import pe.edu.upt.simacmart.cuentas.application.port.inbound.ActualizarCuentaComando
 import pe.edu.upt.simacmart.cuentas.application.port.inbound.CrearCuentaComando
 import pe.edu.upt.simacmart.cuentas.application.port.inbound.LoginComando
 import pe.edu.upt.simacmart.cuentas.application.service.ServicioCuentas
@@ -140,6 +141,87 @@ class AuthController(
                 }
             } else {
                 ServidorHttpMonolito.responderJson(exchange, 405, """{"error":"Metodo no permitido"}""")
+            }
+        }
+
+        servidor.registrarRuta("/api/v1/auth/usuarios") { exchange ->
+            val authHeader = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            val claims = servicioCuentas.verificarToken(authHeader)
+            if (claims == null || claims.rol != Rol.ADMINISTRADOR.name) {
+                ServidorHttpMonolito.responderJson(
+                    exchange,
+                    401,
+                    """{"exito":false,"error":"Se requiere sesion de ADMINISTRADOR para gestionar usuarios"}"""
+                )
+                return@registrarRuta
+            }
+
+            when (exchange.requestMethod.uppercase()) {
+                "GET" -> {
+                    val usuarios = servicioCuentas.listarTodas().map { c ->
+                        mapOf(
+                            "id" to c.idCuenta,
+                            "usuario" to c.usuario,
+                            "nombre" to c.nombreCompleto,
+                            "correo" to c.correo,
+                            "rol" to c.rol.name,
+                            "activo" to c.activo,
+                            "creadoEn" to c.creadoEn.toString()
+                        )
+                    }
+                    ServidorHttpMonolito.responderJson(exchange, 200, JsonUtils.gson.toJson(usuarios))
+                }
+                "PUT" -> {
+                    try {
+                        val reader = InputStreamReader(exchange.requestBody, Charsets.UTF_8)
+                        val body = JsonUtils.gson.fromJson(reader, JsonObject::class.java)
+                        val idCuenta = body.get("idCuenta")?.asInt
+                            ?: body.get("id")?.asInt
+                            ?: throw IllegalArgumentException("idCuenta requerido")
+                        val usuario = body.get("usuario")?.takeIf { !it.isJsonNull }?.asString
+                        val nombreCompleto = (body.get("nombreCompleto") ?: body.get("nombre"))?.takeIf { !it.isJsonNull }?.asString
+                        val correo = body.get("correo")?.takeIf { !it.isJsonNull }?.asString
+                        val password = body.get("password")?.takeIf { !it.isJsonNull }?.asString
+                        val rolStr = body.get("rol")?.takeIf { !it.isJsonNull }?.asString?.uppercase()
+                        val rol = rolStr?.let { Rol.valueOf(it) }
+                        val activo = body.get("activo")?.takeIf { !it.isJsonNull }?.asBoolean
+
+                        val actualizada = servicioCuentas.ejecutar(
+                            ActualizarCuentaComando(
+                                idCuenta = idCuenta,
+                                usuario = usuario,
+                                nombreCompleto = nombreCompleto,
+                                correo = correo,
+                                passwordPlano = password,
+                                rol = rol,
+                                activo = activo
+                            )
+                        )
+
+                        val resp = linkedMapOf<String, Any>(
+                            "exito" to true,
+                            "usuario" to mapOf(
+                                "id" to actualizada.idCuenta,
+                                "usuario" to actualizada.usuario,
+                                "nombre" to actualizada.nombreCompleto,
+                                "correo" to actualizada.correo,
+                                "rol" to actualizada.rol.name,
+                                "activo" to actualizada.activo
+                            )
+                        )
+                        if (claims.idCuenta == actualizada.idCuenta) {
+                            resp["token"] = servicioCuentas.generarToken(actualizada)
+                        }
+                        ServidorHttpMonolito.responderJson(exchange, 200, JsonUtils.gson.toJson(resp))
+                    } catch (e: Exception) {
+                        ServidorHttpMonolito.responderJson(
+                            exchange,
+                            400,
+                            JsonUtils.gson.toJson(mapOf("exito" to false, "error" to (e.message ?: "Error al actualizar cuenta")))
+                        )
+                    }
+                }
+                else -> ServidorHttpMonolito.responderJson(exchange, 405, """{"error":"Metodo no permitido"}""")
             }
         }
     }

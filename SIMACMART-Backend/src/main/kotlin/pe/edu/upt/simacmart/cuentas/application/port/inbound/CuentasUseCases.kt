@@ -30,10 +30,28 @@ data class CrearCuentaComando(
     val rol: Rol
 )
 
+data class ActualizarCuentaComando(
+    val idCuenta: Int,
+    val usuario: String? = null,
+    val nombreCompleto: String? = null,
+    val correo: String? = null,
+    val passwordPlano: String? = null,
+    val rol: Rol? = null,
+    val activo: Boolean? = null
+)
+
 interface LoginUseCase {
     fun ejecutar(comando: LoginComando): Cuenta?
 }
 
 interface CrearCuentaUseCase {
     fun ejecutar(comando: CrearCuentaComando): Cuenta
+}
+
+interface ListarCuentasUseCase {
+    fun listarTodas(): List<Cuenta>
+}
+
+interface ActualizarCuentaUseCase {
+    fun ejecutar(comando: ActualizarCuentaComando): Cuenta
 }

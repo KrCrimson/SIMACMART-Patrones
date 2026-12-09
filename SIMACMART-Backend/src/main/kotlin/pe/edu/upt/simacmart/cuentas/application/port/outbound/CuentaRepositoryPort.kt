@@ -18,5 +18,8 @@ import pe.edu.upt.simacmart.cuentas.domain.model.Cuenta
 
 interface CuentaRepositoryPort {
     fun buscarPorUsuario(usuario: String): Cuenta?
+    fun buscarPorId(idCuenta: Int): Cuenta?
+    fun listarTodas(): List<Cuenta>
     fun guardar(cuenta: Cuenta): Int
+    fun actualizar(cuenta: Cuenta): Boolean
 }
