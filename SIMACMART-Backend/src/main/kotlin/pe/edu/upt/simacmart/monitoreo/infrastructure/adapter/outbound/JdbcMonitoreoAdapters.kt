@@ -480,7 +480,8 @@ class JdbcConsultaMonitoreoQuery(
         val ahora = Instant.now()
         try {
             dataSource.getConnection().use { conn ->
-                val sqlU = "SELECT id_unidad, nombre, localidad, latitud, longitud, capacidad_tina_kg, activo FROM unidades ORDER BY id_unidad ASC"
+                val filtroActivo = if (DatabaseConfig.esPostgres(conn)) "WHERE activo = true" else "WHERE activo = 1"
+                val sqlU = "SELECT id_unidad, nombre, localidad, latitud, longitud, capacidad_tina_kg, activo FROM unidades $filtroActivo ORDER BY id_unidad ASC"
                 val unidadesRaw = mutableListOf<UnidadConDispositivosDto>()
                 conn.createStatement().use { stmt ->
                     val rs = stmt.executeQuery(sqlU)
@@ -561,22 +562,41 @@ class JdbcConsultaMonitoreoQuery(
     }
 
     /**
-     * UC-16 (RF-16): Da de baja lógica un nodo (conserva histórico) y revoca todos sus dispositivos.
+     * UC-16 (RF-16): Si el nodo no tiene lecturas ni eventos, lo elimina fisicamente;
+     * si ya tiene historial, lo da de baja logica y revoca sus dispositivos.
      */
     fun desactivarUnidad(idUnidad: Int): Boolean {
         dataSource.getConnection().use { conn ->
             val orig = conn.autoCommit
             try {
                 conn.autoCommit = false
-                val filas = conn.prepareStatement("UPDATE unidades SET activo = ? WHERE id_unidad = ?").use { ps ->
-                    DatabaseConfig.setBoolean(ps, 1, false, conn)
-                    ps.setInt(2, idUnidad)
-                    ps.executeUpdate()
-                }
-                conn.prepareStatement("UPDATE dispositivos SET activo = ? WHERE id_unidad = ?").use { ps ->
-                    DatabaseConfig.setBoolean(ps, 1, false, conn)
-                    ps.setInt(2, idUnidad)
-                    ps.executeUpdate()
+                val tieneDatos = listOf("lecturas_balanza", "lecturas_estacion", "eventos", "captacion_agua")
+                    .any { tabla ->
+                        conn.prepareStatement("SELECT 1 FROM $tabla WHERE id_unidad = ? LIMIT 1").use { ps ->
+                            ps.setInt(1, idUnidad)
+                            ps.executeQuery().next()
+                        }
+                    }
+
+                val filas = if (!tieneDatos) {
+                    listOf("predicciones", "pronostico", "dispositivos", "unidades").fold(0) { _, tabla ->
+                        conn.prepareStatement("DELETE FROM $tabla WHERE id_unidad = ?").use { ps ->
+                            ps.setInt(1, idUnidad)
+                            ps.executeUpdate()
+                        }
+                    }
+                } else {
+                    val f = conn.prepareStatement("UPDATE unidades SET activo = ? WHERE id_unidad = ?").use { ps ->
+                        DatabaseConfig.setBoolean(ps, 1, false, conn)
+                        ps.setInt(2, idUnidad)
+                        ps.executeUpdate()
+                    }
+                    conn.prepareStatement("UPDATE dispositivos SET activo = ? WHERE id_unidad = ?").use { ps ->
+                        DatabaseConfig.setBoolean(ps, 1, false, conn)
+                        ps.setInt(2, idUnidad)
+                        ps.executeUpdate()
+                    }
+                    f
                 }
                 conn.commit()
                 return filas > 0
