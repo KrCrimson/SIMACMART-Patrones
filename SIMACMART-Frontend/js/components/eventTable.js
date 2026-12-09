@@ -101,7 +101,7 @@ export function renderHistorialTable(registros = []) {
   `).join('');
 }
 
-export function renderNodesGrid(unidades = []) {
+export function renderNodesGrid(unidades = [], onDelete = null) {
   const container = document.getElementById('nodesContainer');
   if (!container) return;
 
@@ -117,8 +117,11 @@ export function renderNodesGrid(unidades = []) {
   container.innerHTML = lista.map(n => `
     <div class="node-card">
       <div class="node-card-header">
-        <h4>${escapeHtml(n.nombre)}</h4>
-        <span class="badge-tag ${n.activo ? 'badge-ok' : 'badge-vaciado'}">${n.activo ? 'Activo' : 'Inactivo'}</span>
+        <h4>#${escapeHtml(n.idUnidad)} · ${escapeHtml(n.nombre)}</h4>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <span class="badge-tag ${n.activo ? 'badge-ok' : 'badge-vaciado'}">${n.activo ? 'Activo' : 'Inactivo'}</span>
+          ${typeof onDelete === 'function' ? `<button class="action-btn btn-delete-node" data-node-id="${escapeHtml(n.idUnidad)}" title="Eliminar nodo" style="padding:4px 8px; font-size:0.75rem;">🗑️</button>` : ''}
+        </div>
       </div>
       <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 8px;">📍 ${escapeHtml(n.localidad)}</p>
       <p style="font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 12px;">
@@ -145,6 +148,16 @@ export function renderNodesGrid(unidades = []) {
       </div>
     </div>
   `).join('');
+
+  if (typeof onDelete === 'function') {
+    container.querySelectorAll('.btn-delete-node').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.nodeId);
+        const found = lista.find(x => Number(x.idUnidad) === id);
+        if (found) onDelete(found);
+      });
+    });
+  }
 }
 
 export function renderUsuariosTable(usuarios = [], onEdit = null) {

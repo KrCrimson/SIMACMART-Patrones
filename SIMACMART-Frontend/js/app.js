@@ -121,7 +121,7 @@ async function cargarUnidades() {
     const unidades = await ApiClient.request('/unidades');
     if (Array.isArray(unidades)) {
       unidadesCache = unidades;
-      renderNodesGrid(unidades);
+      renderNodesGrid(unidades, AuthStore.isAuthenticated() ? eliminarNodo : null);
       const select = document.getElementById('nodeSelect');
       if (select) {
         if (unidades.length > 0) {
@@ -140,6 +140,18 @@ async function cargarUnidades() {
   } catch (err) {
     console.warn('[SIMACMART] No se pudieron cargar unidades:', err.message);
     renderNodesGrid([]);
+  }
+}
+
+async function eliminarNodo(nodo) {
+  if (!AuthStore.isAuthenticated()) return;
+  if (!window.confirm(`¿Eliminar el nodo #${nodo.idUnidad} (${nodo.nombre})?`)) return;
+  try {
+    await ApiClient.request(`/unidades?idUnidad=${nodo.idUnidad}`, { method: 'DELETE' });
+    await cargarUnidades();
+    await sincronizarTodo();
+  } catch (err) {
+    window.alert(err.message || 'No se pudo eliminar el nodo.');
   }
 }
 
