@@ -29,6 +29,9 @@ dependencies {
     // Seguridad de contraseñas (bcrypt para cuentas de usuario)
     implementation("org.mindrot:jbcrypt:0.4")
 
+    // Inferencia del modelo de ML exportado a ONNX (EvaluadorArtefactoAdapter / EstrategiasConcretas)
+    implementation("com.microsoft.onnxruntime:onnxruntime:1.18.0")
+
     // Pruebas Unitarias
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")

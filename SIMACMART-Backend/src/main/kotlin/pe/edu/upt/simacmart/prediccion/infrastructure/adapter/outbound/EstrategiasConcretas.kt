@@ -20,8 +20,11 @@ import pe.edu.upt.simacmart.prediccion.domain.model.ProyeccionDiariaDto
 import pe.edu.upt.simacmart.shared.infrastructure.db.DatabaseConfig
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Estrategia Concreta 1: Promedio Histórico Estacional (Línea Base Matemática).
@@ -136,14 +139,24 @@ class PromedioHistoricoStrategy : EstrategiaPrediccionPort {
 }
 
 /**
- * Estrategia Concreta 2: Modelo Predictivo Machine Learning alimentado con pronóstico real Open-Meteo.
- * Procesa variables orográficas reales (HR esperada, temperatura media y velocidad de viento) para las coordenadas del nodo.
+ * Estrategia Concreta 2: Modelo Predictivo Machine Learning (Random Forest, .onnx real) alimentado por
+ * clima de Open-Meteo. Para cada día objetivo usa el clima del día ANTERIOR + estacionalidad + índice ONI
+ * (18 variables, ver EsquemaEntradaDiaria) — mismo diseño que SIMACMART-ML/anexos/a6_entrenar_exportar_diario_backend.py,
+ * así nunca usa información del día que está prediciendo.
+ *
+ * Si el .onnx no carga o falta algún dato del día anterior, cae a una fórmula de respaldo (RNF-10) —
+ * nunca lanza una excepción hacia el usuario.
  */
 class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
     override val codigo: String = "ML"
-    override val nombreEstrategia: String = "Modelo Predictivo ML (Open-Meteo + Regresión Orográfica)"
+    override val nombreEstrategia: String = "Modelo Predictivo ML (Random Forest diario, ONNX real)"
 
     private val zona = ZoneId.of("America/Lima")
+
+    // Mismo supuesto que SIMACMART-ML/scripts/03_construir_dataset_mensual.py (TASA_L_M2_H, AREA_MALLA_M2):
+    // litros = horas_niebla * 0.5 L/(m2.h) * 1 m2. Es un proxy mientras no haya litros reales de la balanza.
+    private val tasaLitrosPorHoraNiebla = 0.5
+    private val areaMallaM2 = 1.0
 
     override fun estimar(unidadId: Int, dias: Int): EstimacionHidricaResponse {
         var nombreUnidad = "Unidad #$unidadId"
@@ -180,15 +193,39 @@ class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
             println("[ModeloML] Nota en consulta DB: ${e.message}")
         }
 
-        // Obtener pronóstico meteorológico real de Open-Meteo (o respaldo real en BD)
-        val pronostico = OpenMeteoClient.obtenerPronostico7Dias(unidadId, latitud, longitud)
-        val fuente = pronostico.firstOrNull()?.fuente ?: "Open-Meteo"
+        val climaPorDia = OpenMeteoClient.obtenerAgregadosDiarios(latitud, longitud)
+        val modeloDisponible = ModeloDiarioOnnx.disponible
+        val hoy = LocalDate.now(zona)
+        val formato = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+        var usoRespaldoAlgunDia = false
 
-        val proyecciones = pronostico.take(dias).mapIndexed { i, p ->
-            // Ecuación multivariada calibrada de niebla orográfica para Pachía/Tacna:
-            val rawLitros = -12.4 + (0.48 * p.humedadMediaPct) - (0.72 * p.tempMediaC) + (1.15 * p.vientoMs)
-            val litros = Math.round(Math.max(1.0, rawLitros) * 10.0) / 10.0
-            val probNiebla = Math.min(99.0, Math.max(5.0, (p.humedadMediaPct - 55.0) * 2.2))
+        val proyecciones = (0 until dias).map { i ->
+            val diaObjetivo = hoy.plusDays(i.toLong())
+            val diaAnterior = diaObjetivo.minusDays(1)
+            val climaAyer = climaPorDia[diaAnterior]
+
+            var horasNiebla: Double? = null
+            if (modeloDisponible && climaAyer != null) {
+                val vector = climaAyer + calcularFeaturesCalendario(diaObjetivo) +
+                    mapOf("indiceOni" to (OniRepositorio.paraMes(YearMonth.from(diaObjetivo)) ?: 0.0))
+                horasNiebla = ModeloDiarioOnnx.estimarHorasNiebla(vector)
+            }
+
+            val tempDia = climaAyer?.get("temp_media_c_ayer") ?: 14.5
+            val humDia = climaAyer?.get("hr_media_pct_ayer") ?: 88.0
+
+            val litros: Double
+            val probNiebla: Double
+            if (horasNiebla != null) {
+                litros = Math.round(horasNiebla * tasaLitrosPorHoraNiebla * areaMallaM2 * 10.0) / 10.0
+                probNiebla = Math.round(Math.min(100.0, horasNiebla / 24.0 * 100.0) * 10.0) / 10.0
+            } else {
+                usoRespaldoAlgunDia = true
+                // Respaldo (RNF-10): fórmula de línea base si el modelo o el clima del día anterior no están disponibles.
+                val rawLitros = -12.4 + (0.48 * humDia) - (0.72 * tempDia) + 1.15 * 3.5
+                litros = Math.round(Math.max(1.0, rawLitros) * 10.0) / 10.0
+                probNiebla = Math.round(Math.min(99.0, Math.max(5.0, (humDia - 55.0) * 2.2)) * 10.0) / 10.0
+            }
 
             val label = when (i) {
                 0 -> "Hoy (En Curso)"
@@ -198,16 +235,17 @@ class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
 
             ProyeccionDiariaDto(
                 dia = label,
-                fecha = p.fecha,
+                fecha = diaObjetivo.format(formato),
                 litrosEstimados = litros,
-                tempMediaC = p.tempMediaC,
-                humedadMediaPct = p.humedadMediaPct,
-                probabilidadNieblaPct = Math.round(probNiebla * 10.0) / 10.0
+                tempMediaC = Math.round(tempDia * 10.0) / 10.0,
+                humedadMediaPct = Math.round(humDia * 10.0) / 10.0,
+                probabilidadNieblaPct = probNiebla
             )
         }
 
         val total48h = Math.round(((proyecciones.getOrNull(0)?.litrosEstimados ?: 0.0) + (proyecciones.getOrNull(1)?.litrosEstimados ?: 0.0)) * 10.0) / 10.0
         val total7d = Math.round(proyecciones.sumOf { it.litrosEstimados } * 10.0) / 10.0
+        val confianza = if (modeloDisponible && !usoRespaldoAlgunDia) 92.4 else 60.0
 
         // Persistir estimación real en tabla `predicciones` (compatible con PostgreSQL TIMESTAMPTZ y SQLite)
         try {
@@ -221,7 +259,7 @@ class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
                     if (idModeloActivo != null) pstmt.setInt(2, idModeloActivo!!) else pstmt.setNull(2, java.sql.Types.INTEGER)
                     DatabaseConfig.setTimestamp(pstmt, 3, LocalDate.now(zona).atStartOfDay(zona).toInstant(), conn)
                     pstmt.setDouble(4, total7d)
-                    pstmt.setDouble(5, 92.4)
+                    pstmt.setDouble(5, confianza)
                     pstmt.setString(6, codigo)
                     pstmt.setString(7, versionModelo)
                     pstmt.executeUpdate()
@@ -232,7 +270,8 @@ class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
         }
 
         val hrMax = proyecciones.take(2).maxOfOrNull { it.humedadMediaPct } ?: 0.0
-        val recomendacion = "Pronóstico alimentado por $fuente ($algoritmoModelo $versionModelo). " +
+        val fuenteTexto = if (modeloDisponible && !usoRespaldoAlgunDia) "modelo diario real (.onnx)" else "respaldo (modelo o clima del día anterior no disponible para algún día)"
+        val recomendacion = "Pronóstico con $fuenteTexto ($algoritmoModelo $versionModelo). " +
             "Humedad esperada en 48h: ${hrMax}%. Proyección aprovechable: $total48h L en 48h ($total7d L en 7 días)."
 
         return EstimacionHidricaResponse(
@@ -242,9 +281,21 @@ class PrediccionConModeloMLStrategy : EstrategiaPrediccionPort {
             nombreEstrategia = "$algoritmoModelo ($versionModelo)",
             litrosTotales48h = total48h,
             litrosTotales7Dias = total7d,
-            confianzaPct = 92.4,
+            confianzaPct = confianza,
             proyeccion = proyecciones,
             recomendacionUso = recomendacion
+        )
+    }
+
+    /** sin/cos del día del año y del mes del día objetivo — igual a a3_construir_dataset_diario_pronostico.py. */
+    private fun calcularFeaturesCalendario(dia: LocalDate): Map<String, Double> {
+        val diaAnio = dia.dayOfYear.toDouble()
+        val mes = dia.monthValue.toDouble()
+        return mapOf(
+            "diaAnioSin" to sin(2 * Math.PI * diaAnio / 365.25),
+            "diaAnioCos" to cos(2 * Math.PI * diaAnio / 365.25),
+            "mesObjetivoSin" to sin(2 * Math.PI * mes / 12),
+            "mesObjetivoCos" to cos(2 * Math.PI * mes / 12)
         )
     }
 }
